@@ -1,0 +1,203 @@
+<view class="page">
+
+    <!-- 加载中 -->
+    <view class="state-box" wx:if="{{loading}}">
+        <text>菜单加载中……</text>
+    </view>
+
+    <!-- 加载失败 -->
+    <view class="state-box" wx:elif="{{errorMessage}}">
+        <text class="error-text">
+            {{errorMessage}}
+        </text>
+
+        <button class="retry-button" size="mini" bindtap="retryLoad">
+            重新加载
+        </button>
+    </view>
+
+    <!-- 没有分类 -->
+    <view class="state-box" wx:elif="{{categories.length === 0}}">
+        <text>暂无可用菜品</text>
+    </view>
+
+    <!-- 菜单主体 -->
+    <view class="menu-container" wx:else>
+
+        <!-- 左侧分类 -->
+        <scroll-view class="category-list" scroll-y>
+            <view wx:for="{{categories}}" wx:key="id" class="category-item {{activeIndex === index ? 'category-active' : ''}}" data-index="{{index}}" bindtap="selectCategory">
+                {{item.name}}
+            </view>
+        </scroll-view>
+
+        <!-- 右侧菜品 -->
+        <scroll-view class="dish-list" scroll-y>
+
+            <view class="empty-dishes" wx:if="{{activeDishes.length === 0}}">
+                当前分类暂无菜品
+            </view>
+
+            <view wx:for="{{activeDishes}}" wx:key="id" class="dish-card">
+
+                <!-- 菜品图片 -->
+                <view class="dish-image-box">
+
+                    <image wx:if="{{item.imageUrl}}" class="dish-image" src="{{item.imageUrl}}" mode="aspectFill" />
+
+                    <view wx:else class="image-placeholder">
+                        暂无图片
+                    </view>
+
+                </view>
+
+                <!-- 菜品信息 -->
+                <view class="dish-info">
+
+                    <view class="dish-name">
+                        {{item.name}}
+                    </view>
+
+                    <view class="dish-description">
+                        {{item.description || '暂无菜品描述'}}
+                    </view>
+
+                    <view class="dish-bottom">
+
+                        <view class="dish-price">
+                            ¥{{item.price}}
+                        </view>
+
+                        <!-- 数量选择器 -->
+                        <view class="quantity-control">
+
+                            <view class="quantity-button minus-button" wx:if="{{item.quantity > 0}}" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" bindtap="subtractDish">
+                                −
+                            </view>
+
+                            <view class="quantity-text" wx:if="{{item.quantity > 0}}">
+                                {{item.quantity}}
+                            </view>
+
+                            <view class="quantity-button plus-button" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" bindtap="addDish">
+                                +
+                            </view>
+
+                        </view>
+
+                    </view>
+
+                </view>
+
+            </view>
+
+            <!-- 防止最后一条菜品被底部购物车遮挡 -->
+            <view class="bottom-placeholder"></view>
+
+        </scroll-view>
+
+    </view>
+
+    <!-- 底部购物车栏 -->
+    <view class="cart-bar" wx:if="{{!loading && !errorMessage && categories.length > 0}}">
+
+        <view class="cart-summary" bindtap="showCart">
+
+            <view class="cart-icon-box">
+                <text class="cart-icon">🛒</text>
+
+                <view class="cart-badge" wx:if="{{totalCount > 0}}">
+                    {{totalCount}}
+                </view>
+            </view>
+
+            <view class="cart-price">
+                ¥{{totalPrice}}
+            </view>
+
+        </view>
+
+        <view class="checkout-button {{totalCount <= 0 ? 'checkout-disabled' : ''}}" bindtap="goCheckout">
+            {{totalCount > 0 ? '去结算' : '请选择菜品'}}
+        </view>
+
+    </view>
+
+    <!-- 购物车弹窗 -->
+    <view class="cart-mask" wx:if="{{cartVisible}}" bindtap="hideCart">
+
+        <view class="cart-panel" catchtap="stopPropagation">
+
+            <view class="cart-header">
+
+                <text class="cart-title">
+                    已选菜品
+                </text>
+
+                <text class="clear-cart" bindtap="clearCart">
+                    清空
+                </text>
+
+            </view>
+
+            <scroll-view class="cart-list" scroll-y>
+
+                <view wx:for="{{cartItems}}" wx:key="id" class="cart-item">
+
+                    <view class="cart-item-info">
+
+                        <view class="cart-item-name">
+                            {{item.name}}
+                        </view>
+
+                        <view class="cart-item-price">
+                            ¥{{item.price}} × {{item.quantity}}
+                        </view>
+
+                    </view>
+
+                    <view class="cart-item-right">
+
+                        <view class="cart-subtotal">
+                            ¥{{item.subtotal}}
+                        </view>
+
+                        <view class="cart-item-control">
+
+                            <view class="quantity-button minus-button" data-category-index="{{item.categoryIndex}}" data-dish-index="{{item.dishIndex}}" bindtap="subtractDish">
+                                −
+                            </view>
+
+                            <view class="quantity-text">
+                                {{item.quantity}}
+                            </view>
+
+                            <view class="quantity-button plus-button" data-category-index="{{item.categoryIndex}}" data-dish-index="{{item.dishIndex}}" bindtap="addDish">
+                                +
+                            </view>
+
+                        </view>
+
+                    </view>
+
+                </view>
+
+            </scroll-view>
+
+            <view class="cart-footer">
+
+                <text class="cart-footer-count">
+                    共 {{totalCount}} 件
+                </text>
+
+                <text class="cart-footer-price">
+                    合计：¥{{totalPrice}}
+                </text>
+
+            </view>
+
+        </view>
+
+    </view>
+
+</view>

@@ -1,0 +1,310 @@
+.page {
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 24rpx;
+    background: #f5f6f8;
+}
+
+.section {
+    padding: 30rpx;
+    margin-bottom: 24rpx;
+    border-radius: 20rpx;
+    background: #ffffff;
+}
+
+.section-title {
+    margin-bottom: 26rpx;
+    font-size: 32rpx;
+    font-weight: bold;
+    color: #222222;
+}
+
+.dish-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22rpx 0;
+    border-bottom: 1rpx solid #eeeeee;
+}
+
+.dish-main {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.dish-name {
+    max-width: 380rpx;
+    overflow: hidden;
+    font-size: 29rpx;
+    color: #222222;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dish-quantity {
+    margin-left: 20rpx;
+    font-size: 26rpx;
+    color: #888888;
+}
+
+.dish-subtotal {
+    font-size: 29rpx;
+    font-weight: bold;
+    color: #333333;
+}
+
+.summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 28rpx;
+    font-size: 28rpx;
+    color: #666666;
+}
+
+.total-price {
+    font-size: 34rpx;
+    font-weight: bold;
+    color: #e64340;
+}
+
+.type-list {
+    display: flex;
+    gap: 20rpx;
+}
+
+.type-item {
+    flex: 1;
+    padding: 28rpx 20rpx;
+    border: 2rpx solid #dddddd;
+    border-radius: 16rpx;
+    background: #ffffff;
+}
+
+.type-active {
+    border-color: #07c160;
+    background: #f0fff5;
+}
+
+.type-name {
+    font-size: 30rpx;
+    font-weight: bold;
+    color: #222222;
+}
+
+.type-description {
+    margin-top: 12rpx;
+    font-size: 23rpx;
+    line-height: 1.5;
+    color: #888888;
+}
+
+.table-input {
+    height: 88rpx;
+    padding: 0 24rpx;
+    border: 2rpx solid #dddddd;
+    border-radius: 14rpx;
+    background: #fafafa;
+    font-size: 29rpx;
+}
+
+.remark-input {
+    width: 100%;
+    height: 180rpx;
+    box-sizing: border-box;
+    padding: 22rpx;
+    border: 2rpx solid #dddddd;
+    border-radius: 14rpx;
+    background: #fafafa;
+    font-size: 28rpx;
+    line-height: 1.6;
+}
+
+.remark-count {
+    margin-top: 12rpx;
+    text-align: right;
+    font-size: 23rpx;
+    color: #999999;
+}
+
+.bottom-placeholder {
+    height: 150rpx;
+}
+
+.submit-bar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    min-height: 110rpx;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #ffffff;
+    box-shadow: 0 -6rpx 24rpx rgba(0, 0, 0, 0.08);
+}
+
+.submit-total {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    padding-left: 34rpx;
+}
+
+.submit-total-label {
+    margin-right: 14rpx;
+    font-size: 27rpx;
+    color: #666666;
+}
+
+.submit-total-price {
+    font-size: 38rpx;
+    font-weight: bold;
+    color: #e64340;
+}
+
+.submit-button {
+    display: flex;
+    width: 270rpx;
+    min-height: 110rpx;
+    margin: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0;
+    background: #07c160;
+    color: #ffffff;
+    font-size: 31rpx;
+    font-weight: bold;
+}
+
+.submit-button::after {
+    border: none;
+}
+
+/* 没有扫码餐桌时的禁用选项 */
+.type-disabled {
+    border-color: #dddddd;
+    background: #f5f5f5;
+    opacity: 0.65;
+}
+
+.type-disabled .type-name,
+.type-disabled .type-description {
+    color: #999999;
+}
+
+/* 已验证餐桌 */
+.table-info-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 34rpx 24rpx;
+    border: 2rpx solid #07c160;
+    border-radius: 16rpx;
+    background: #f0fff5;
+}
+
+.table-code {
+    font-size: 48rpx;
+    font-weight: bold;
+    color: #079447;
+}
+
+.table-name {
+    margin-top: 12rpx;
+    font-size: 29rpx;
+    color: #333333;
+}
+
+.table-verified {
+    margin-top: 18rpx;
+    font-size: 24rpx;
+    color: #07a84f;
+}
+
+.table-tip {
+    margin-top: 18rpx;
+    font-size: 24rpx;
+    line-height: 1.6;
+    color: #888888;
+    text-align: center;
+}
+
+/* 未识别餐桌提示 */
+.table-warning-section {
+    border: 2rpx solid #ffd591;
+    background: #fffbe6;
+}
+
+.table-warning-title {
+    font-size: 29rpx;
+    font-weight: bold;
+    color: #d46b08;
+}
+
+.table-warning-text {
+    margin-top: 14rpx;
+    font-size: 25rpx;
+    line-height: 1.6;
+    color: #8c6d1f;
+}
+
+/* 当前餐厅模式 */
+.mode-current-section {
+    border: 2rpx solid #91caff;
+    background: #f0f7ff;
+}
+
+.mode-current-label {
+    font-size: 24rpx;
+    color: #777777;
+}
+
+.mode-current-value {
+    margin-top: 10rpx;
+    font-size: 31rpx;
+    font-weight: bold;
+    color: #1677ff;
+}
+
+/* 配置加载中 */
+.mode-info-section {
+    font-size: 27rpx;
+    color: #666666;
+    text-align: center;
+}
+
+/* 配置错误 */
+.mode-error-section {
+    border: 2rpx solid #ffccc7;
+    background: #fff2f0;
+}
+
+.mode-error-title {
+    font-size: 29rpx;
+    font-weight: bold;
+    color: #cf1322;
+}
+
+.mode-error-text {
+    margin-top: 12rpx;
+    font-size: 25rpx;
+    line-height: 1.6;
+    color: #a8071a;
+}
+
+/* 模式业务提示 */
+.mode-warning-section {
+    border: 2rpx solid #ffe58f;
+    background: #fffbe6;
+    font-size: 25rpx;
+    line-height: 1.6;
+    color: #8c6d1f;
+}
+
+/* 禁止提交 */
+.submit-button[disabled] {
+    background: #bfbfbf;
+    color: #ffffff;
+}

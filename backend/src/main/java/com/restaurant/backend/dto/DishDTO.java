@@ -1,0 +1,36 @@
+package com.restaurant.backend.dto;
+
+import lombok.Data;
+
+@Data
+public class DishDTO {
+
+    /**
+     * 菜品名称。
+     */
+    private String name;
+
+    /**
+     * 菜品价格。
+     */
+    private Double price;
+
+    /**
+     * 菜品描述。
+     */
+    private String description;
+
+    /**
+     * 菜品图片地址。
+     *
+     * 当前阶段只保存URL，
+     * 暂时不做真正的图片上传。
+     */
+    private String imageUrl;
+
+    /**
+     * 所属分类ID。
+     */
+    private Long categoryId;
+
+}

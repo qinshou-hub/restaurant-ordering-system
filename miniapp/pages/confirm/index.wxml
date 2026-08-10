@@ -1,0 +1,240 @@
+<view class="page">
+
+<!-- 菜品明细 -->
+<view class="section">
+
+  <view class="section-title">
+    菜品明细
+  </view>
+
+  <view
+    class="dish-item"
+    wx:for="{{checkoutData.items}}"
+    wx:key="dishId"
+  >
+
+    <view class="dish-main">
+      <text class="dish-name">
+        {{item.name}}
+      </text>
+
+      <text class="dish-quantity">
+        × {{item.quantity}}
+      </text>
+    </view>
+
+    <text class="dish-subtotal">
+      ¥{{item.subtotal}}
+    </text>
+
+  </view>
+
+  <view class="summary-row">
+    <text>
+      共 {{checkoutData.totalCount}} 件
+    </text>
+
+    <text class="total-price">
+      合计 ¥{{checkoutData.totalPrice}}
+    </text>
+  </view>
+
+</view>
+
+<!-- 配置读取中 -->
+<view
+  class="section mode-info-section"
+  wx:if="{{configLoading}}"
+>
+  正在读取餐厅用餐模式……
+</view>
+
+<!-- 配置加载失败 -->
+<view
+  class="section mode-error-section"
+  wx:elif="{{configError}}"
+>
+
+  <view class="mode-error-title">
+    无法读取餐厅设置
+  </view>
+
+  <view class="mode-error-text">
+    {{configError}}
+  </view>
+
+</view>
+
+<!-- 当前餐厅模式 -->
+<view
+  class="section mode-current-section"
+  wx:elif="{{restaurantConfig}}"
+>
+
+  <view class="mode-current-label">
+    当前餐厅模式
+  </view>
+
+  <view class="mode-current-value">
+    {{restaurantConfig.orderModeName}}
+  </view>
+
+</view>
+
+<!-- 模式提示 -->
+<view
+  class="section mode-warning-section"
+  wx:if="{{modeWarning}}"
+>
+  {{modeWarning}}
+</view>
+
+<!-- 用餐方式 -->
+<view
+  class="section"
+  wx:if="{{restaurantConfig}}"
+>
+
+  <view class="section-title">
+    用餐方式
+  </view>
+
+  <view class="type-list">
+
+    <!-- 到店取餐 -->
+    <view
+      class="type-item {{orderType === 1 ? 'type-active' : ''}} {{!pickupOrderSupported ? 'type-disabled' : ''}}"
+      data-type="1"
+      bindtap="selectOrderType"
+    >
+
+      <view class="type-name">
+        到店取餐
+      </view>
+
+      <view class="type-description">
+        {{pickupOrderSupported ? '后端自动生成取餐号' : '当前餐厅未开启到店取餐'}}
+      </view>
+
+    </view>
+
+    <!-- 桌号点餐 -->
+    <view
+      class="type-item {{orderType === 0 ? 'type-active' : ''}} {{(!tableOrderSupported || !hasTable) ? 'type-disabled' : ''}}"
+      data-type="0"
+      bindtap="selectOrderType"
+    >
+
+      <view class="type-name">
+        桌号点餐
+      </view>
+
+      <view class="type-description">
+        {{!tableOrderSupported ? '当前餐厅未开启桌号点餐' : (hasTable ? '已验证扫码餐桌' : '需要扫描餐桌二维码')}}
+      </view>
+
+    </view>
+
+  </view>
+
+</view>
+
+<!-- 当前餐桌 -->
+<view
+  class="section"
+  wx:if="{{orderType === 0 && hasTable}}"
+>
+
+  <view class="section-title">
+    当前餐桌
+  </view>
+
+  <view class="table-info-card">
+
+    <view class="table-code">
+      {{tableInfo.tableCode}}
+    </view>
+
+    <view class="table-name">
+      {{tableInfo.tableName}}
+    </view>
+
+    <view class="table-verified">
+      ✓ 已通过后端验证
+    </view>
+
+  </view>
+
+  <view class="table-tip">
+    餐桌由扫码自动识别，顾客不能手工修改。
+  </view>
+
+</view>
+
+<!-- 当前需要桌号但没有扫码 -->
+<view
+  class="section table-warning-section"
+  wx:if="{{tableOrderSupported && !hasTable}}"
+>
+
+  <view class="table-warning-title">
+    当前未识别餐桌
+  </view>
+
+  <view class="table-warning-text">
+    桌号点餐需要扫描有效餐桌二维码。
+  </view>
+
+</view>
+
+<!-- 备注 -->
+<view class="section">
+
+  <view class="section-title">
+    订单备注
+  </view>
+
+  <textarea
+    class="remark-input"
+    placeholder="例如：少辣、不要香菜"
+    maxlength="200"
+    value="{{remark}}"
+    bindinput="inputRemark"
+  />
+
+  <view class="remark-count">
+    {{remark.length}} / 200
+  </view>
+
+</view>
+
+<view class="bottom-placeholder">
+</view>
+
+<!-- 提交栏 -->
+<view class="submit-bar">
+
+  <view class="submit-total">
+
+    <text class="submit-total-label">
+      合计
+    </text>
+
+    <text class="submit-total-price">
+      ¥{{checkoutData.totalPrice}}
+    </text>
+
+  </view>
+
+  <button
+    class="submit-button"
+    loading="{{submitting}}"
+    disabled="{{submitting || configLoading || !canSubmit}}"
+    bindtap="submitOrder"
+  >
+    {{configLoading ? '读取设置中……' : (canSubmit ? (submitting ? '提交中……' : '提交订单') : '当前不可下单')}}
+  </button>
+
+</view>
+
+</view>

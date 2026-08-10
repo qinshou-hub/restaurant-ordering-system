@@ -1,0 +1,253 @@
+<view class="page">
+
+<!-- 顶部统计 -->
+<view class="summary-card">
+
+  <view class="summary-item">
+    <view class="summary-number">
+      {{totalCount}}
+    </view>
+
+    <view class="summary-label">
+      全部餐桌
+    </view>
+  </view>
+
+  <view class="summary-item">
+    <view class="summary-number enabled-number">
+      {{enabledCount}}
+    </view>
+
+    <view class="summary-label">
+      已启用
+    </view>
+  </view>
+
+  <view class="summary-item">
+    <view class="summary-number disabled-number">
+      {{disabledCount}}
+    </view>
+
+    <view class="summary-label">
+      已停用
+    </view>
+  </view>
+
+</view>
+
+<!-- 新增按钮 -->
+<button
+  class="add-button"
+  type="primary"
+  bindtap="openAddForm"
+>
+  ＋ 新增餐桌
+</button>
+
+<!-- 加载中 -->
+<view
+  class="state-box"
+  wx:if="{{loading}}"
+>
+  餐桌加载中……
+</view>
+
+<!-- 加载失败 -->
+<view
+  class="state-box"
+  wx:elif="{{errorMessage}}"
+>
+  <text class="error-text">
+    {{errorMessage}}
+  </text>
+
+  <button
+    size="mini"
+    bindtap="retryLoad"
+  >
+    重新加载
+  </button>
+</view>
+
+<!-- 暂无餐桌 -->
+<view
+  class="state-box"
+  wx:elif="{{tables.length === 0}}"
+>
+  <text class="empty-title">
+    暂无餐桌
+  </text>
+
+  <text class="empty-description">
+    点击上方按钮添加第一张餐桌
+  </text>
+</view>
+
+<!-- 餐桌列表 -->
+<view
+  class="table-list"
+  wx:else
+>
+
+  <view
+    class="table-card"
+    wx:for="{{tables}}"
+    wx:key="id"
+  >
+
+    <view class="table-header">
+
+      <view>
+
+        <view class="table-code">
+          {{item.tableCode}}
+        </view>
+
+        <view class="table-id">
+          餐桌ID：{{item.id}}
+        </view>
+
+      </view>
+
+      <view
+        class="status-badge {{item.status === 1 ? 'status-enabled' : 'status-disabled'}}"
+      >
+        {{item.statusName}}
+      </view>
+
+    </view>
+
+    <view class="table-name">
+      {{item.tableName}}
+    </view>
+
+    <view
+      class="create-time"
+      wx:if="{{item.createTime}}"
+    >
+      创建时间：{{item.createTime}}
+    </view>
+
+    <view class="action-bar">
+
+      <button
+        class="action-button edit-button"
+        size="mini"
+        data-id="{{item.id}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="openEditForm"
+      >
+        修改
+      </button>
+
+      <button
+        class="action-button down-button"
+        size="mini"
+        wx:if="{{item.status === 1}}"
+        data-id="{{item.id}}"
+        data-code="{{item.tableCode}}"
+        loading="{{operatingId === item.id && operatingType === 'down'}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="handleDown"
+      >
+        停用
+      </button>
+
+      <button
+        class="action-button up-button"
+        size="mini"
+        wx:if="{{item.status === 0}}"
+        data-id="{{item.id}}"
+        data-code="{{item.tableCode}}"
+        loading="{{operatingId === item.id && operatingType === 'up'}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="handleUp"
+      >
+        启用
+      </button>
+
+    </view>
+
+  </view>
+
+</view>
+
+<!-- 新增或修改弹窗 -->
+<view
+  class="form-mask"
+  wx:if="{{formVisible}}"
+  bindtap="closeForm"
+>
+
+  <view
+    class="form-panel"
+    catchtap="stopPropagation"
+  >
+
+    <view class="form-title">
+      {{formTitle}}
+    </view>
+
+    <view class="form-field">
+
+      <view class="field-label">
+        餐桌编号
+      </view>
+
+      <input
+        class="field-input"
+        placeholder="例如：A01"
+        maxlength="30"
+        value="{{formData.tableCode}}"
+        bindinput="inputTableCode"
+      />
+
+    </view>
+
+    <view class="form-field">
+
+      <view class="field-label">
+        餐桌名称
+      </view>
+
+      <input
+        class="field-input"
+        placeholder="例如：大厅1号桌"
+        maxlength="50"
+        value="{{formData.tableName}}"
+        bindinput="inputTableName"
+      />
+
+    </view>
+
+    <view class="form-tip">
+      餐桌编号保存时会自动去除空格并转换为大写。
+    </view>
+
+    <view class="form-actions">
+
+      <button
+        class="cancel-form-button"
+        disabled="{{submitting}}"
+        bindtap="closeForm"
+      >
+        取消
+      </button>
+
+      <button
+        class="submit-form-button"
+        type="primary"
+        loading="{{submitting}}"
+        disabled="{{submitting}}"
+        bindtap="submitForm"
+      >
+        {{submitting ? '保存中……' : '保存'}}
+      </button>
+
+    </view>
+
+  </view>
+
+</view>
+
+</view>

@@ -1,0 +1,420 @@
+<view class="page">
+
+<!-- 统计 -->
+<view class="summary-card">
+
+  <view class="summary-item">
+    <view class="summary-number">
+      {{totalCount}}
+    </view>
+    <view class="summary-label">
+      全部
+    </view>
+  </view>
+
+  <view class="summary-item">
+    <view class="summary-number up-number">
+      {{upCount}}
+    </view>
+    <view class="summary-label">
+      已上架
+    </view>
+  </view>
+
+  <view class="summary-item">
+    <view class="summary-number down-number">
+      {{downCount}}
+    </view>
+    <view class="summary-label">
+      已下架
+    </view>
+  </view>
+
+  <view class="summary-item">
+    <view class="summary-number visible-number">
+      {{customerVisibleCount}}
+    </view>
+    <view class="summary-label">
+      顾客可见
+    </view>
+  </view>
+
+</view>
+
+<!-- 筛选 -->
+<view class="filter-card">
+
+  <picker
+    class="filter-item"
+    mode="selector"
+    range="{{categoryFilterOptions}}"
+    range-key="label"
+    value="{{categoryFilterIndex}}"
+    bindchange="changeCategoryFilter"
+  >
+    <view class="filter-value">
+      {{categoryFilterOptions[categoryFilterIndex].label}}
+      <text class="filter-arrow">
+        ▼
+      </text>
+    </view>
+  </picker>
+
+  <picker
+    class="filter-item"
+    mode="selector"
+    range="{{statusFilterOptions}}"
+    range-key="label"
+    value="{{statusFilterIndex}}"
+    bindchange="changeStatusFilter"
+  >
+    <view class="filter-value">
+      {{statusFilterOptions[statusFilterIndex].label}}
+      <text class="filter-arrow">
+        ▼
+      </text>
+    </view>
+  </picker>
+
+  <button
+    class="clear-filter-button"
+    size="mini"
+    bindtap="clearFilters"
+  >
+    重置
+  </button>
+
+</view>
+
+<!-- 新增 -->
+<button
+  class="add-button"
+  type="primary"
+  bindtap="openAddForm"
+>
+  ＋ 新增菜品
+</button>
+
+<!-- 加载 -->
+<view
+  class="state-box"
+  wx:if="{{loading}}"
+>
+  菜品加载中……
+</view>
+
+<!-- 错误 -->
+<view
+  class="state-box"
+  wx:elif="{{errorMessage}}"
+>
+  <text class="error-text">
+    {{errorMessage}}
+  </text>
+
+  <button
+    size="mini"
+    bindtap="retryLoad"
+  >
+    重新加载
+  </button>
+</view>
+
+<!-- 空 -->
+<view
+  class="state-box"
+  wx:elif="{{visibleDishes.length === 0}}"
+>
+  <text class="empty-title">
+    暂无符合条件的菜品
+  </text>
+
+  <text class="empty-description">
+    可以调整筛选条件或新增菜品
+  </text>
+</view>
+
+<!-- 菜品列表 -->
+<view
+  class="dish-list"
+  wx:else
+>
+
+  <view
+    class="dish-card"
+    wx:for="{{visibleDishes}}"
+    wx:key="id"
+  >
+
+    <view class="dish-header">
+
+      <view class="dish-header-main">
+
+        <view class="dish-name">
+          {{item.name}}
+        </view>
+
+        <view class="dish-price">
+          ¥{{item.priceText}}
+        </view>
+
+      </view>
+
+      <view
+        class="status-badge {{item.status === 1 ? 'status-up' : 'status-down'}}"
+      >
+        {{item.statusName}}
+      </view>
+
+    </view>
+
+    <view class="dish-meta">
+
+      <view class="meta-row">
+        <text class="meta-label">
+          分类
+        </text>
+
+        <text>
+          {{item.categoryName || '未分类'}}
+        </text>
+
+        <text
+          class="category-warning"
+          wx:if="{{item.categoryStatus === 0}}"
+        >
+          （分类已停用）
+        </text>
+      </view>
+
+      <view class="meta-row">
+        <text class="meta-label">
+          顾客可见
+        </text>
+
+        <text
+          class="{{item.customerVisible
+            ? 'visible-text'
+            : 'hidden-text'}}"
+        >
+          {{item.customerVisible
+            ? '是'
+            : '否'}}
+        </text>
+      </view>
+
+      <view
+        class="description"
+        wx:if="{{item.description}}"
+      >
+        {{item.description}}
+      </view>
+
+      <view
+        class="image-url"
+        wx:if="{{item.imageUrl}}"
+      >
+        图片地址：{{item.imageUrl}}
+      </view>
+
+    </view>
+
+    <view
+      class="visibility-warning"
+      wx:if="{{item.status === 1 && item.categoryStatus === 0}}"
+    >
+      菜品自身已上架，但所属分类已停用，因此顾客当前看不到该菜品。
+    </view>
+
+    <view class="action-bar">
+
+      <button
+        class="action-button edit-button"
+        size="mini"
+        data-id="{{item.id}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="openEditForm"
+      >
+        修改
+      </button>
+
+      <button
+        class="action-button down-button"
+        size="mini"
+        wx:if="{{item.status === 1}}"
+        data-id="{{item.id}}"
+        data-name="{{item.name}}"
+        loading="{{operatingId === item.id && operatingType === 'down'}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="handleDown"
+      >
+        下架
+      </button>
+
+      <button
+        class="action-button up-button"
+        size="mini"
+        wx:if="{{item.status === 0}}"
+        data-id="{{item.id}}"
+        data-name="{{item.name}}"
+        loading="{{operatingId === item.id && operatingType === 'up'}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="handleUp"
+      >
+        上架
+      </button>
+
+    </view>
+
+  </view>
+
+</view>
+
+<!-- 新增/修改弹窗 -->
+<view
+  class="form-mask"
+  wx:if="{{formVisible}}"
+  bindtap="closeForm"
+>
+
+  <view
+    class="form-panel"
+    catchtap="stopPropagation"
+  >
+
+    <view class="form-title">
+      {{formTitle}}
+    </view>
+
+    <scroll-view
+      class="form-scroll"
+      scroll-y="true"
+    >
+
+      <view class="form-field">
+
+        <view class="field-label">
+          菜品名称
+        </view>
+
+        <input
+          class="field-input"
+          placeholder="例如：宫保鸡丁"
+          maxlength="100"
+          value="{{formData.name}}"
+          bindinput="inputName"
+        />
+
+      </view>
+
+      <view class="form-field">
+
+        <view class="field-label">
+          价格
+        </view>
+
+        <input
+          class="field-input"
+          type="digit"
+          placeholder="例如：28.00"
+          value="{{formData.price}}"
+          bindinput="inputPrice"
+        />
+
+      </view>
+
+      <view class="form-field">
+
+        <view class="field-label">
+          所属分类
+        </view>
+
+        <picker
+          mode="selector"
+          range="{{categories}}"
+          range-key="pickerLabel"
+          value="{{formCategoryIndex}}"
+          bindchange="changeFormCategory"
+        >
+
+          <view class="field-picker">
+            {{categories[formCategoryIndex].pickerLabel}}
+            <text>
+              ▼
+            </text>
+          </view>
+
+        </picker>
+
+      </view>
+
+      <view class="form-field">
+
+        <view class="field-label">
+          菜品描述
+        </view>
+
+        <textarea
+          class="field-textarea"
+          placeholder="例如：微辣，鸡肉鲜嫩"
+          maxlength="500"
+          value="{{formData.description}}"
+          bindinput="inputDescription"
+        />
+
+        <view class="field-count">
+          {{formData.description.length}} / 500
+        </view>
+
+      </view>
+
+      <view class="form-field">
+
+        <view class="field-label">
+          图片地址
+        </view>
+
+        <input
+          class="field-input"
+          placeholder="暂时可留空"
+          value="{{formData.imageUrl}}"
+          bindinput="inputImageUrl"
+        />
+
+        <view class="field-tip">
+          当前阶段只保存图片URL，暂不上传图片文件。
+        </view>
+
+      </view>
+
+    </scroll-view>
+
+    <view class="form-actions">
+
+      <button
+        class="cancel-form-button"
+        disabled="{{submitting}}"
+        bindtap="closeForm"
+      >
+        取消
+      </button>
+
+      <button
+        class="submit-form-button"
+        type="primary"
+        loading="{{submitting}}"
+        disabled="{{submitting}}"
+        bindtap="submitForm"
+      >
+        {{submitting
+          ? '保存中……'
+          : '保存'}}
+      </button>
+
+    </view>
+
+  </view>
+
+</view>
+
+</view>

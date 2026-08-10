@@ -1,0 +1,186 @@
+<view class="page">
+
+<!-- 状态筛选 -->
+<scroll-view
+  class="filter-scroll"
+  scroll-x
+  enhanced
+  show-scrollbar="{{false}}"
+>
+  <view class="filter-list">
+
+    <view
+      wx:for="{{filters}}"
+      wx:key="value"
+      class="filter-item {{activeFilter === item.value ? 'filter-active' : ''}}"
+      data-value="{{item.value}}"
+      bindtap="selectFilter"
+    >
+      {{item.name}}
+    </view>
+
+  </view>
+</scroll-view>
+
+<!-- 加载中 -->
+<view
+  class="state-box"
+  wx:if="{{loading}}"
+>
+  订单加载中……
+</view>
+
+<!-- 加载失败 -->
+<view
+  class="state-box"
+  wx:elif="{{errorMessage}}"
+>
+  <text class="error-text">
+    {{errorMessage}}
+  </text>
+
+  <button
+    size="mini"
+    bindtap="retryLoad"
+  >
+    重新加载
+  </button>
+</view>
+
+<!-- 空列表 -->
+<view
+  class="state-box"
+  wx:elif="{{visibleOrders.length === 0}}"
+>
+  当前分类暂无订单
+</view>
+
+<!-- 订单列表 -->
+<view
+  class="order-list"
+  wx:else
+>
+
+  <view
+    class="order-card"
+    wx:for="{{visibleOrders}}"
+    wx:key="id"
+  >
+
+    <view class="order-header">
+
+      <view>
+        <view class="order-code">
+          {{item.orderCode || ('订单' + item.id)}}
+        </view>
+
+        <view class="order-id">
+          订单ID：{{item.id}}
+        </view>
+      </view>
+
+      <view class="status status-{{item.status}}">
+        {{item.statusName || '未知状态'}}
+      </view>
+
+    </view>
+
+    <view class="order-meta">
+
+      <text>
+        {{item.orderTypeName || '未知类型'}}
+      </text>
+
+      <text>
+        {{item.createTime || ''}}
+      </text>
+
+    </view>
+
+    <view class="dish-list">
+
+      <view
+        class="dish-row"
+        wx:for="{{item.items}}"
+        wx:for-item="dish"
+        wx:key="id"
+      >
+
+        <view class="dish-left">
+          <text class="dish-name">
+            {{dish.dishName || '菜品'}}
+          </text>
+
+          <text class="dish-quantity">
+            × {{dish.quantity}}
+          </text>
+        </view>
+
+        <text class="dish-price">
+          ¥{{dish.subtotalText}}
+        </text>
+
+      </view>
+
+      <view
+        class="empty-items"
+        wx:if="{{item.items.length === 0}}"
+      >
+        暂无订单明细
+      </view>
+
+    </view>
+
+    <view
+      class="remark"
+      wx:if="{{item.remark}}"
+    >
+      备注：{{item.remark}}
+    </view>
+
+    <view class="order-total">
+      <text>订单金额</text>
+
+      <text class="total-price">
+        ¥{{item.totalPriceText}}
+      </text>
+    </view>
+
+    <view
+      class="action-bar"
+      wx:if="{{item.canAccept || item.canFinish}}"
+    >
+
+      <button
+        class="action-button accept-button"
+        type="primary"
+        size="mini"
+        wx:if="{{item.canAccept}}"
+        data-id="{{item.id}}"
+        loading="{{operatingId === item.id && operatingType === 'accept'}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="handleAccept"
+      >
+        接单
+      </button>
+
+      <button
+        class="action-button finish-button"
+        type="primary"
+        size="mini"
+        wx:if="{{item.canFinish}}"
+        data-id="{{item.id}}"
+        loading="{{operatingId === item.id && operatingType === 'finish'}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="handleFinish"
+      >
+        完成订单
+      </button>
+
+    </view>
+
+  </view>
+
+</view>
+
+</view>

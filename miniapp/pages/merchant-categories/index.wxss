@@ -1,0 +1,234 @@
+.page {
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 24rpx;
+    background: #f5f6f8;
+  }
+  
+  .summary-card {
+    display: flex;
+    padding: 28rpx 16rpx;
+    border-radius: 20rpx;
+    background: #ffffff;
+    box-shadow:
+      0 6rpx 24rpx
+      rgba(0, 0, 0, 0.04);
+  }
+  
+  .summary-item {
+    flex: 1;
+    text-align: center;
+    border-right: 1rpx solid #eeeeee;
+  }
+  
+  .summary-item:last-child {
+    border-right: none;
+  }
+  
+  .summary-number {
+    font-size: 40rpx;
+    font-weight: bold;
+    color: #222222;
+  }
+  
+  .enabled-number {
+    color: #07a84f;
+  }
+  
+  .disabled-number {
+    color: #999999;
+  }
+  
+  .summary-label {
+    margin-top: 10rpx;
+    font-size: 24rpx;
+    color: #888888;
+  }
+  
+  .add-button {
+    margin: 24rpx 0;
+    border-radius: 16rpx;
+    background: #1677ff;
+  }
+  
+  .state-box {
+    display: flex;
+    min-height: 55vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40rpx;
+    font-size: 29rpx;
+    color: #777777;
+  }
+  
+  .error-text {
+    margin-bottom: 28rpx;
+    color: #e64340;
+    text-align: center;
+  }
+  
+  .empty-title {
+    font-size: 32rpx;
+    font-weight: bold;
+    color: #444444;
+  }
+  
+  .empty-description {
+    margin-top: 14rpx;
+    font-size: 25rpx;
+    color: #999999;
+  }
+  
+  .category-list {
+    padding-bottom: 30rpx;
+  }
+  
+  .category-card {
+    padding: 30rpx;
+    margin-bottom: 22rpx;
+    border-radius: 20rpx;
+    background: #ffffff;
+    box-shadow:
+      0 6rpx 24rpx
+      rgba(0, 0, 0, 0.04);
+  }
+  
+  .category-main {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  
+  .category-name {
+    font-size: 34rpx;
+    font-weight: bold;
+    color: #222222;
+  }
+  
+  .category-id {
+    margin-top: 10rpx;
+    font-size: 23rpx;
+    color: #aaaaaa;
+  }
+  
+  .status-badge {
+    padding: 8rpx 18rpx;
+    border-radius: 24rpx;
+    font-size: 24rpx;
+  }
+  
+  .status-enabled {
+    background: #e8fff1;
+    color: #07a84f;
+  }
+  
+  .status-disabled {
+    background: #f2f2f2;
+    color: #999999;
+  }
+  
+  .action-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 24rpx;
+    margin-top: 24rpx;
+    border-top: 1rpx solid #eeeeee;
+  }
+  
+  .action-button {
+    margin: 0 0 0 16rpx;
+    border-radius: 28rpx;
+  }
+  
+  .edit-button {
+    color: #1677ff;
+  }
+  
+  .down-button {
+    color: #e64340;
+  }
+  
+  .up-button {
+    background: #07c160;
+    color: #ffffff;
+  }
+  
+  .form-mask {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 100;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(0, 0, 0, 0.45);
+  }
+  
+  .form-panel {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 34rpx 30rpx;
+    padding-bottom:
+      calc(
+        34rpx +
+        env(safe-area-inset-bottom)
+      );
+    border-radius: 28rpx 28rpx 0 0;
+    background: #ffffff;
+  }
+  
+  .form-title {
+    margin-bottom: 32rpx;
+    text-align: center;
+    font-size: 34rpx;
+    font-weight: bold;
+    color: #222222;
+  }
+  
+  .form-field {
+    margin-bottom: 26rpx;
+  }
+  
+  .field-label {
+    margin-bottom: 14rpx;
+    font-size: 27rpx;
+    color: #444444;
+  }
+  
+  .field-input {
+    height: 86rpx;
+    box-sizing: border-box;
+    padding: 0 22rpx;
+    border: 2rpx solid #dddddd;
+    border-radius: 14rpx;
+    background: #fafafa;
+    font-size: 28rpx;
+  }
+  
+  .form-tip {
+    padding: 18rpx;
+    border-radius: 12rpx;
+    background: #fffbe6;
+    font-size: 23rpx;
+    line-height: 1.5;
+    color: #8c6d1f;
+  }
+  
+  .form-actions {
+    display: flex;
+    margin-top: 32rpx;
+    gap: 20rpx;
+  }
+  
+  .cancel-form-button,
+  .submit-form-button {
+    flex: 1;
+    margin: 0;
+    border-radius: 14rpx;
+  }
+  
+  .submit-form-button {
+    background: #1677ff;
+  }

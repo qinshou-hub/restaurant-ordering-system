@@ -1,0 +1,117 @@
+<view class="page">
+
+<view
+  class="state-box"
+  wx:if="{{loading}}"
+>
+  餐厅设置加载中……
+</view>
+
+<view
+  class="state-box"
+  wx:elif="{{errorMessage}}"
+>
+
+  <text class="error-text">
+    {{errorMessage}}
+  </text>
+
+  <button
+    size="mini"
+    bindtap="retryLoad"
+  >
+    重新加载
+  </button>
+
+</view>
+
+<view wx:else>
+
+  <view class="setting-header">
+
+    <view class="header-title">
+      用餐模式
+    </view>
+
+    <view class="header-description">
+      设置顾客目前可以使用哪些下单方式。
+    </view>
+
+  </view>
+
+  <view class="mode-list">
+
+    <view
+      class="mode-card {{selectedMode === item.value ? 'mode-active' : ''}}"
+      wx:for="{{modeOptions}}"
+      wx:key="value"
+      data-mode="{{item.value}}"
+      bindtap="selectMode"
+    >
+
+      <view
+        class="mode-icon {{selectedMode === item.value ? 'mode-icon-active' : ''}}"
+      >
+        {{item.icon}}
+      </view>
+
+      <view class="mode-content">
+
+        <view class="mode-title">
+          {{item.title}}
+        </view>
+
+        <view class="mode-description">
+          {{item.description}}
+        </view>
+
+      </view>
+
+      <view
+        class="radio-circle {{selectedMode === item.value ? 'radio-active' : ''}}"
+      >
+        <view
+          class="radio-dot"
+          wx:if="{{selectedMode === item.value}}"
+        >
+        </view>
+      </view>
+
+    </view>
+
+  </view>
+
+  <view
+    class="current-card"
+    wx:if="{{config}}"
+  >
+
+    <view class="current-label">
+      当前生效模式
+    </view>
+
+    <view class="current-value">
+      {{config.orderModeName}}
+    </view>
+
+  </view>
+
+  <view class="safe-tip">
+    修改后，新创建的订单会立即执行新的用餐模式。已经创建的历史订单不会受到影响。
+  </view>
+
+  <button
+    class="save-button"
+    type="primary"
+    loading="{{saving}}"
+    disabled="{{saving}}"
+    bindtap="saveConfig"
+  >
+    {{saving
+      ? '保存中……'
+      : '保存设置'}}
+  </button>
+
+</view>
+
+</view>

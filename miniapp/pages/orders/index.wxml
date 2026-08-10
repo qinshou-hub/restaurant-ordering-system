@@ -1,0 +1,187 @@
+<view class="page">
+
+<!-- 加载状态 -->
+<view
+  class="state-box"
+  wx:if="{{loading}}"
+>
+  <text>订单加载中……</text>
+</view>
+
+<!-- 加载失败 -->
+<view
+  class="state-box"
+  wx:elif="{{errorMessage}}"
+>
+  <text class="error-text">
+    {{errorMessage}}
+  </text>
+
+  <button
+    class="retry-button"
+    size="mini"
+    bindtap="retryLoad"
+  >
+    重新加载
+  </button>
+</view>
+
+<!-- 暂无订单 -->
+<view
+  class="state-box"
+  wx:elif="{{orders.length === 0}}"
+>
+  <text class="empty-title">
+    暂无订单
+  </text>
+
+  <text class="empty-description">
+    先去菜单选择喜欢的菜品吧
+  </text>
+
+  <button
+    class="menu-button"
+    type="primary"
+    size="mini"
+    bindtap="goToMenu"
+  >
+    去点餐
+  </button>
+</view>
+
+<!-- 订单列表 -->
+<view
+  class="order-list"
+  wx:else
+>
+
+  <view
+    class="order-card"
+    wx:for="{{orders}}"
+    wx:key="id"
+  >
+
+    <!-- 订单头部 -->
+    <view class="order-header">
+
+      <view class="order-code">
+        订单：{{item.orderCode || item.id}}
+      </view>
+
+      <view
+        class="status status-{{item.status}}"
+      >
+        {{item.statusName || '未知状态'}}
+      </view>
+
+    </view>
+
+    <!-- 订单类型和时间 -->
+    <view class="order-meta">
+
+      <text>
+        {{item.orderTypeName || '未知类型'}}
+      </text>
+
+      <text wx:if="{{item.createTime}}">
+        {{item.createTime}}
+      </text>
+
+    </view>
+
+    <!-- 菜品列表 -->
+    <view class="dish-list">
+
+      <view
+        class="dish-row"
+        wx:for="{{item.items}}"
+        wx:for-item="dish"
+        wx:key="id"
+      >
+
+        <view class="dish-left">
+
+          <text class="dish-name">
+            {{dish.dishName || '菜品'}}
+          </text>
+
+          <text class="dish-quantity">
+            × {{dish.quantity}}
+          </text>
+
+        </view>
+
+        <text class="dish-price">
+          ¥{{dish.subtotalText}}
+        </text>
+
+      </view>
+
+      <view
+        class="no-items"
+        wx:if="{{item.items.length === 0}}"
+      >
+        暂无订单明细
+      </view>
+
+    </view>
+
+    <!-- 备注 -->
+    <view
+      class="remark"
+      wx:if="{{item.remark}}"
+    >
+      备注：{{item.remark}}
+    </view>
+
+    <!-- 金额 -->
+    <view class="order-total">
+
+      <text class="total-label">
+        订单金额
+      </text>
+
+      <text class="total-price">
+        ¥{{item.totalPriceText}}
+      </text>
+
+    </view>
+
+    <!-- 操作按钮 -->
+    <view
+      class="action-bar"
+      wx:if="{{item.canPay || item.canCancel}}"
+    >
+
+      <button
+        class="action-button cancel-button"
+        size="mini"
+        wx:if="{{item.canCancel}}"
+        data-id="{{item.id}}"
+        loading="{{operatingId === item.id && operatingType === 'cancel'}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="handleCancel"
+      >
+        取消订单
+      </button>
+
+      <button
+        class="action-button pay-button"
+        type="primary"
+        size="mini"
+        wx:if="{{item.canPay}}"
+        data-id="{{item.id}}"
+        loading="{{operatingId === item.id && operatingType === 'pay'}}"
+        disabled="{{operatingId !== null}}"
+        bindtap="handlePay"
+      >
+        立即支付
+      </button>
+
+    </view>
+
+  </view>
+
+</view>
+
+</view>

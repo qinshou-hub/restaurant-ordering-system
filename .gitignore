@@ -1,0 +1,28 @@
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# VS Code
+.vscode/
+
+# Maven build
+**/target/
+
+# Logs
+*.log
+logs/
+
+# Runtime uploaded files
+uploads/
+**/uploads/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# WeChat Developer Tools private/local config
+miniapp/project.private.config.json
+
+# WeChat / CloudBase local debug config
+miniapp/.cloudbase/container/debug.json

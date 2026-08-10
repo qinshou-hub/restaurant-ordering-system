@@ -1,0 +1,155 @@
+.page {
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 28rpx;
+    background: #f5f6f8;
+  }
+  
+  .state-box {
+    display: flex;
+    min-height: 70vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40rpx;
+    font-size: 28rpx;
+    color: #777777;
+  }
+  
+  .error-text {
+    margin-bottom: 26rpx;
+    color: #e64340;
+  }
+  
+  .setting-header {
+    padding: 30rpx;
+    border-radius: 20rpx;
+    background: #ffffff;
+  }
+  
+  .header-title {
+    font-size: 36rpx;
+    font-weight: bold;
+    color: #222222;
+  }
+  
+  .header-description {
+    margin-top: 14rpx;
+    font-size: 25rpx;
+    line-height: 1.6;
+    color: #888888;
+  }
+  
+  .mode-list {
+    margin-top: 24rpx;
+  }
+  
+  .mode-card {
+    display: flex;
+    align-items: center;
+    padding: 28rpx;
+    margin-bottom: 20rpx;
+    border: 3rpx solid transparent;
+    border-radius: 20rpx;
+    background: #ffffff;
+  }
+  
+  .mode-active {
+    border-color: #1677ff;
+    background: #f0f6ff;
+  }
+  
+  .mode-icon {
+    display: flex;
+    width: 76rpx;
+    height: 76rpx;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 20rpx;
+    background: #f0f0f0;
+    color: #666666;
+    font-size: 30rpx;
+    font-weight: bold;
+  }
+  
+  .mode-icon-active {
+    background: #1677ff;
+    color: #ffffff;
+  }
+  
+  .mode-content {
+    flex: 1;
+    margin-left: 22rpx;
+  }
+  
+  .mode-title {
+    font-size: 30rpx;
+    font-weight: bold;
+    color: #222222;
+  }
+  
+  .mode-description {
+    margin-top: 10rpx;
+    font-size: 23rpx;
+    line-height: 1.55;
+    color: #888888;
+  }
+  
+  .radio-circle {
+    display: flex;
+    width: 38rpx;
+    height: 38rpx;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    margin-left: 18rpx;
+    border: 3rpx solid #cccccc;
+    border-radius: 50%;
+  }
+  
+  .radio-active {
+    border-color: #1677ff;
+  }
+  
+  .radio-dot {
+    width: 20rpx;
+    height: 20rpx;
+    border-radius: 50%;
+    background: #1677ff;
+  }
+  
+  .current-card {
+    padding: 26rpx;
+    margin-top: 26rpx;
+    border-radius: 18rpx;
+    background: #ffffff;
+  }
+  
+  .current-label {
+    font-size: 24rpx;
+    color: #999999;
+  }
+  
+  .current-value {
+    margin-top: 10rpx;
+    font-size: 31rpx;
+    font-weight: bold;
+    color: #1677ff;
+  }
+  
+  .safe-tip {
+    padding: 22rpx;
+    margin-top: 22rpx;
+    border-radius: 14rpx;
+    background: #fffbe6;
+    font-size: 24rpx;
+    line-height: 1.6;
+    color: #8c6d1f;
+  }
+  
+  .save-button {
+    margin-top: 30rpx;
+    border-radius: 16rpx;
+    background: #1677ff;
+  }

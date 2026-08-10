@@ -1,0 +1,207 @@
+<view class="page">
+
+    <!-- 正常启动中的等待页面 -->
+    <view class="startup-box" wx:if="{{loading && !showDevPanel}}">
+        <view class="startup-logo">
+            点
+        </view>
+
+        <view class="startup-title">
+            扫码点餐
+        </view>
+
+        <view class="startup-message">
+            {{message}}
+        </view>
+
+        <view class="loading-dots">
+            <text>●</text>
+            <text>●</text>
+            <text>●</text>
+        </view>
+    </view>
+
+    <!-- 正式启动失败 -->
+    <view class="startup-box" wx:elif="{{!showDevPanel && errorMessage}}">
+        <view class="error-title">
+            启动失败
+        </view>
+
+        <view class="error-message">
+            {{errorMessage}}
+        </view>
+
+        <button class="retry-button" type="primary" bindtap="retryBootstrap">
+            重新尝试
+        </button>
+
+        <button class="dev-open-button" wx:if="{{devMode}}" bindtap="showDeveloperPanel">
+            打开开发测试面板
+        </button>
+    </view>
+
+    <!-- 开发测试面板 -->
+    <view class="dev-panel" wx:else>
+
+        <view class="dev-badge">
+            DEV 开发模式
+        </view>
+
+        <view class="title">
+            扫码点餐系统
+        </view>
+
+        <view class="subtitle">
+            自动登录与角色路由测试
+        </view>
+
+        <view class="card">
+
+            <view class="row">
+                <text class="label">
+                    Token状态：
+                </text>
+
+                <text class="value">
+                    {{tokenStatus}}
+                </text>
+            </view>
+
+            <view class="token-preview" wx:if="{{tokenPreview}}">
+                {{tokenPreview}}
+            </view>
+
+            <view class="message">
+                当前状态：{{message}}
+            </view>
+
+        </view>
+
+        <view class="card">
+
+            <view class="card-title">
+                启动参数
+            </view>
+
+            <view class="row">
+                <text class="label">
+                    入口类型：
+                </text>
+
+                <text class="value">
+                    {{entryContext.entry || '无'}}
+                </text>
+            </view>
+
+            <view class="row">
+                <text class="label">
+                    桌号参数：
+                </text>
+
+                <text class="value">
+                    {{entryContext.tableCode || '无'}}
+                </text>
+            </view>
+
+            <view class="row">
+                <text class="label">
+                    scene：
+                </text>
+
+                <text class="value break-text">
+                    {{entryContext.customScene || '无'}}
+                </text>
+            </view>
+
+        </view>
+
+        <button class="customer-button" type="primary" loading="{{loading}}" disabled="{{loading}}" bindtap="startCustomerLogin">
+            顾客模拟登录并自动进入
+        </button>
+
+        <button class="merchant-button" loading="{{loading}}" disabled="{{loading}}" bindtap="startMerchantLogin">
+            商家模拟登录并自动进入
+        </button>
+
+        <button class="wechat-login-button" loading="{{loading}}" disabled="{{loading}}" bindtap="startWechatLogin">
+            真实微信登录测试
+        </button>
+
+        <button class="secondary-button" disabled="{{loading}}" bindtap="verifyCurrentUser">
+            仅验证当前Token
+        </button>
+
+        <button class="secondary-button" disabled="{{loading}}" bindtap="enterByCurrentRole">
+            按当前角色自动进入
+        </button>
+
+        <button class="clear-button" type="warn" disabled="{{loading}}" bindtap="clearToken">
+            清除本地登录状态
+        </button>
+
+        <view class="card user-card" wx:if="{{user}}">
+
+            <view class="card-title">
+                后端识别的当前用户
+            </view>
+
+            <view class="row">
+                <text class="label">
+                    用户ID：
+                </text>
+
+                <text class="value">
+                    {{user.id}}
+                </text>
+            </view>
+
+            <view class="row">
+                <text class="label">
+                    OpenID：
+                </text>
+
+                <text class="value break-text">
+                    {{user.openid}}
+                </text>
+            </view>
+
+            <view class="row">
+                <text class="label">
+                    昵称：
+                </text>
+
+                <text class="value">
+                    {{user.nickname}}
+                </text>
+            </view>
+
+            <view class="row">
+                <text class="label">
+                    角色编号：
+                </text>
+
+                <text class="value">
+                    {{user.role}}
+                </text>
+            </view>
+
+            <view class="row">
+                <text class="label">
+                    角色名称：
+                </text>
+
+                <text class="value">
+                    {{user.roleName}}
+                </text>
+            </view>
+
+        </view>
+
+        <view class="dev-tip">
+            正式发布时关闭 DEV_MODE，
+            本页面不会显示模拟登录按钮。
+        </view>
+
+    </view>
+
+</view>

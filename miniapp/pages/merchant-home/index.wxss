@@ -1,0 +1,161 @@
+.page {
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: 28rpx;
+    background: #f5f6f8;
+}
+
+.state-box {
+    display: flex;
+    min-height: 75vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40rpx;
+    font-size: 29rpx;
+    color: #777777;
+}
+
+.error-text {
+    margin-bottom: 28rpx;
+    color: #e64340;
+    text-align: center;
+}
+
+.welcome-card {
+    padding: 38rpx 34rpx;
+    border-radius: 24rpx;
+    background: linear-gradient(135deg,
+            #1677ff,
+            #4096ff);
+    color: #ffffff;
+    box-shadow:
+        0 12rpx 34rpx rgba(22, 119, 255, 0.2);
+}
+
+.welcome-label {
+    font-size: 25rpx;
+    opacity: 0.85;
+}
+
+.welcome-title {
+    margin-top: 10rpx;
+    font-size: 44rpx;
+    font-weight: bold;
+}
+
+.merchant-name {
+    margin-top: 28rpx;
+    font-size: 30rpx;
+    font-weight: bold;
+}
+
+.role-text {
+    margin-top: 10rpx;
+    font-size: 24rpx;
+    opacity: 0.85;
+}
+
+.section-title {
+    margin: 38rpx 4rpx 22rpx;
+    font-size: 32rpx;
+    font-weight: bold;
+    color: #222222;
+}
+
+.function-grid {
+    display: flex;
+    flex-direction: column;
+}
+
+.function-card {
+    display: flex;
+    align-items: center;
+    padding: 30rpx;
+    margin-bottom: 22rpx;
+    border-radius: 20rpx;
+    background: #ffffff;
+    box-shadow:
+        0 6rpx 24rpx rgba(0, 0, 0, 0.04);
+}
+
+.function-card:active {
+    opacity: 0.75;
+}
+
+.function-icon {
+    display: flex;
+    width: 82rpx;
+    height: 82rpx;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 22rpx;
+    color: #ffffff;
+    font-size: 34rpx;
+    font-weight: bold;
+}
+
+.order-icon {
+    background: #1677ff;
+}
+
+.table-icon {
+    background: #07c160;
+}
+
+.category-icon {
+    background: #fa8c16;
+}
+
+.dish-icon {
+    background: #722ed1;
+}
+
+.settings-icon {
+    background: #13c2c2;
+}
+
+.function-content {
+    flex: 1;
+    margin-left: 24rpx;
+}
+
+.function-name {
+    font-size: 31rpx;
+    font-weight: bold;
+    color: #222222;
+}
+
+.function-description {
+    margin-top: 10rpx;
+    font-size: 24rpx;
+    line-height: 1.5;
+    color: #888888;
+}
+
+.function-arrow {
+    margin-left: 18rpx;
+    font-size: 48rpx;
+    color: #bbbbbb;
+}
+
+.coming-card {
+    display: flex;
+    padding: 26rpx;
+    border-radius: 20rpx;
+    background: #ffffff;
+}
+
+.coming-item {
+    flex: 1;
+    padding: 16rpx 8rpx;
+    border-right: 1rpx solid #eeeeee;
+    text-align: center;
+    font-size: 25rpx;
+    color: #999999;
+}
+
+.coming-item:last-child {
+    border-right: none;
+}

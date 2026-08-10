@@ -1,0 +1,194 @@
+<view class="page">
+
+    <!-- 加载状态 -->
+    <view class="state-box" wx:if="{{loading}}">
+        正在加载商家工作台……
+    </view>
+
+    <!-- 加载失败 -->
+    <view class="state-box" wx:elif="{{errorMessage}}">
+        <text class="error-text">
+            {{errorMessage}}
+        </text>
+
+        <button class="retry-button" size="mini" bindtap="retryLoad">
+            重新验证
+        </button>
+    </view>
+
+    <!-- 工作台 -->
+    <view wx:else>
+
+        <view class="welcome-card">
+
+            <view class="welcome-label">
+                欢迎进入
+            </view>
+
+            <view class="welcome-title">
+                商家工作台
+            </view>
+
+            <view class="merchant-name" wx:if="{{user}}">
+                {{user.nickname || '商家用户'}}
+            </view>
+
+            <view class="role-text" wx:if="{{user}}">
+                当前角色：
+                {{user.roleName || '商家'}}
+            </view>
+
+        </view>
+
+        <view class="section-title">
+            经营管理
+        </view>
+
+        <view class="function-grid">
+
+            <!-- 订单管理 -->
+            <view class="function-card" bindtap="goToOrders">
+
+                <view class="function-icon order-icon">
+                    单
+                </view>
+
+                <view class="function-content">
+
+                    <view class="function-name">
+                        订单管理
+                    </view>
+
+                    <view class="function-description">
+                        接单、制作和完成订单
+                    </view>
+
+                </view>
+
+                <view class="function-arrow">
+                    ›
+                </view>
+
+            </view>
+
+            <!-- 餐桌管理 -->
+            <view class="function-card" bindtap="goToTables">
+
+                <view class="function-icon table-icon">
+                    桌
+                </view>
+
+                <view class="function-content">
+
+                    <view class="function-name">
+                        餐桌管理
+                    </view>
+
+                    <view class="function-description">
+                        新增、修改、启用和停用餐桌
+                    </view>
+
+                </view>
+
+                <view class="function-arrow">
+                    ›
+                </view>
+
+            </view>
+
+            <!-- 分类管理 -->
+            <view class="function-card" bindtap="goToCategories">
+
+                <view class="function-icon category-icon">
+                    类
+                </view>
+
+                <view class="function-content">
+
+                    <view class="function-name">
+                        分类管理
+                    </view>
+
+                    <view class="function-description">
+                        新增、修改、启用和停用分类
+                    </view>
+
+                </view>
+
+                <view class="function-arrow">
+                    ›
+                </view>
+
+            </view>
+
+            <!-- 菜品管理 -->
+            <view class="function-card" bindtap="goToDishes">
+
+                <view class="function-icon dish-icon">
+                    菜
+                </view>
+
+                <view class="function-content">
+
+                    <view class="function-name">
+                        菜品管理
+                    </view>
+
+                    <view class="function-description">
+                        新增、修改、上架和下架菜品
+                    </view>
+
+                </view>
+
+                <view class="function-arrow">
+                    ›
+                </view>
+
+            </view>
+
+            <!-- 餐厅设置 -->
+            <view class="function-card" bindtap="goToSettings">
+
+                <view class="function-icon settings-icon">
+                    设
+                </view>
+
+                <view class="function-content">
+
+                    <view class="function-name">
+                        餐厅设置
+                    </view>
+
+                    <view class="function-description">
+                        设置桌号点餐和到店取餐模式
+                    </view>
+
+                </view>
+
+                <view class="function-arrow">
+                    ›
+                </view>
+
+            </view>
+
+        </view>
+
+        <view class="coming-section">
+
+            <view class="section-title">
+                后续功能
+            </view>
+
+            <view class="coming-card">
+
+                <view class="coming-item">
+                    餐厅设置
+                </view>
+
+            </view>
+
+        </view>
+
+    </view>
+
+</view>
