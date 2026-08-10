@@ -123,7 +123,8 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         HttpMethod.GET,
                                         "/api/dishes",
-                                        "/api/dishes/category/**"
+                                        "/api/dishes/category/**",
+                                        "/api/dishes/*/detail"
                                 )
                                 .permitAll()
 
@@ -138,6 +139,13 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         HttpMethod.GET,
                                         "/api/tables/code/**"
+                                )
+                                .permitAll()
+
+                                //顾客读取公开菜品图片文件
+                                .requestMatchers(
+                                        HttpMethod.GET,
+                                        "/uploads/dishes/**"
                                 )
                                 .permitAll()
 
@@ -252,7 +260,9 @@ public class SecurityConfig {
                                 //商家查询全部菜品
                                 .requestMatchers(
                                         HttpMethod.GET,
-                                        "/api/dishes/manage"
+                                        "/api/dishes/manage",
+                                        "/api/dishes/manage/*",
+                                        "/api/dishes/*/images"
                                 )
                                 .hasAnyRole(
                                         "MERCHANT",
@@ -262,7 +272,8 @@ public class SecurityConfig {
                                 //商家新增菜品
                                 .requestMatchers(
                                         HttpMethod.POST,
-                                        "/api/dishes"
+                                        "/api/dishes",
+                                        "/api/dishes/*/images"
                                 )
                                 .hasAnyRole(
                                         "MERCHANT",
@@ -273,6 +284,16 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         HttpMethod.PUT,
                                         "/api/dishes/**"
+                                )
+                                .hasAnyRole(
+                                        "MERCHANT",
+                                        "ADMIN"
+                                )
+
+                                //商家删除菜品图片
+                                .requestMatchers(
+                                        HttpMethod.DELETE,
+                                        "/api/dishes/*/images/*"
                                 )
                                 .hasAnyRole(
                                         "MERCHANT",

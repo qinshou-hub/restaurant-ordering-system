@@ -21,9 +21,18 @@ public class Dish {
     private Double price;
 
 
+    @Column(length = 500)
     private String description;
 
 
+    @Column(
+            name = "detail_description",
+            columnDefinition = "TEXT"
+    )
+    private String detailDescription;
+
+
+    @Column(length = 1000)
     private String imageUrl;
 
 

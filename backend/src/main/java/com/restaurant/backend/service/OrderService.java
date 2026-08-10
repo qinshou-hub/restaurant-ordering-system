@@ -20,10 +20,15 @@ import com.restaurant.backend.exception.BusinessException;
 
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 
 @Service
@@ -69,6 +74,7 @@ public class OrderService {
 
 
     //创建订单
+    @Transactional
     public OrderVO createOrder(
             OrderDTO dto,
             Long userId
@@ -166,6 +172,52 @@ public class OrderService {
                 dto.getRemark()
         );
 
+        List<OrderItemDTO> requestedItems =
+                validateOrderItems(dto);
+
+        List<Long> requestedDishIds =
+                requestedItems.stream()
+                        .map(
+                                OrderItemDTO::getDishId
+                        )
+                        .toList();
+
+        /*
+         * 只查询当前真正可售的菜品：
+         * 菜品上架 AND 分类启用。
+         *
+         * 返回数量不一致时统一按不可售处理，
+         * 不向顾客区分不存在、下架或分类停用。
+         */
+        List<Dish> availableDishes =
+                dishRepository
+                        .findAvailableForOrderByIdIn(
+                                requestedDishIds
+                        );
+
+        if (
+                availableDishes.size()
+                        != requestedDishIds.size()
+        ) {
+
+            throw new BusinessException(
+                    "订单中包含不存在或已下架的菜品，请刷新菜单后重试"
+            );
+
+        }
+
+        Map<Long, Dish> dishById =
+                new HashMap<>();
+
+        for (Dish dish : availableDishes) {
+
+            dishById.put(
+                    dish.getId(),
+                    dish
+            );
+
+        }
+
         double total = 0;
 
 
@@ -173,15 +225,13 @@ public class OrderService {
 
 
 
-        for(OrderItemDTO itemDTO : dto.getItems()){
+        for(OrderItemDTO itemDTO : requestedItems){
 
 
             Dish dish =
-                    dishRepository
-                            .findById(itemDTO.getDishId())
-                            .orElseThrow(
-                                    () -> new BusinessException("菜品不存在")
-                            );
+                    dishById.get(
+                            itemDTO.getDishId()
+                    );
 
 
 
@@ -239,6 +289,69 @@ public class OrderService {
 
 
         return convertVO(save);
+
+    }
+
+    /**
+     * 校验前端提交的购物车结构。
+     *
+     * 前端价格和菜名不会参与计算；
+     * 后端只接收菜品ID和正整数数量。
+     */
+    private List<OrderItemDTO> validateOrderItems(
+            OrderDTO dto
+    ) {
+
+        List<OrderItemDTO> items =
+                dto.getItems();
+
+        if (items == null || items.isEmpty()) {
+
+            throw new BusinessException(
+                    "订单中没有菜品"
+            );
+
+        }
+
+        Set<Long> dishIds =
+                new HashSet<>();
+
+        for (OrderItemDTO item : items) {
+
+            if (
+                    item == null
+                            ||
+                            item.getDishId() == null
+            ) {
+
+                throw new BusinessException(
+                        "订单菜品ID不能为空"
+                );
+
+            }
+
+            Integer quantity =
+                    item.getQuantity();
+
+            if (quantity == null || quantity <= 0) {
+
+                throw new BusinessException(
+                        "菜品数量必须大于0"
+                );
+
+            }
+
+            if (!dishIds.add(item.getDishId())) {
+
+                throw new BusinessException(
+                        "订单中存在重复菜品"
+                );
+
+            }
+
+        }
+
+        return items;
 
     }
 

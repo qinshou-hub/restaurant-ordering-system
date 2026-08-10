@@ -9,6 +9,12 @@ const restaurantConfigApi =
     '../../utils/restaurant-config'
   );
 
+const cart =
+  require('../../utils/cart');
+
+const imageUtil =
+  require('../../utils/image');
+
 Page({
   data: {
     // 页面状态
@@ -55,7 +61,7 @@ Page({
    * 页面加载
    */
   onLoad: function () {
-    this.loadMenu();
+    // 菜单统一在onShow加载，避免首次进入重复请求。
   },
 
   /**
@@ -81,6 +87,12 @@ Page({
 
       this.resetCartAfterOrder();
     }
+
+    /*
+     * 每次回到菜单都重新读取顾客可见菜品。
+     * 这会同步最新价格，并从购物车移除已下架或分类停用菜品。
+     */
+    this.loadMenu();
 
     /*
      * 每次重新显示菜单页都读取最新配置。
@@ -320,6 +332,8 @@ Page({
  * 下单成功后无确认地清空购物车
  */
   resetCartAfterOrder: function () {
+    cart.clearCart();
+
     const categories =
       this.data.categories.map(
         function (category) {
@@ -391,11 +405,21 @@ Page({
           ? categories
           : [];
 
+        const cartSummary =
+          cart.reconcileMenu(
+            sourceCategories
+          );
+        const quantityById = {};
+
+        cartSummary.items.forEach(
+          function (item) {
+            quantityById[item.id] =
+              item.quantity;
+          }
+        );
+
         /*
-         * 给每个菜品增加 quantity 字段。
-         *
-         * quantity 是小程序前端临时购物车数据，
-         * 不会写入后端或数据库。
+         * 用共享购物车给每个菜品回填quantity。
          */
         const normalizedCategories = sourceCategories.map(
           function (category) {
@@ -417,7 +441,14 @@ Page({
 
                 return Object.assign({}, dish, {
                   id: normalizedId,
-                  quantity: 0
+                  imageUrl:
+                    imageUtil.buildImageUrl(
+                      dish.imageUrl
+                    ),
+                  quantity:
+                    quantityById[
+                      normalizedId
+                    ] || 0
                 });
               }
             );
@@ -432,28 +463,53 @@ Page({
           '[规范化后的菜单数据]',
           normalizedCategories
         );
-        const firstCategory =
-          normalizedCategories.length > 0
-            ? normalizedCategories[0]
+        const previousCategory =
+          that.data.categories[
+            that.data.activeIndex
+          ];
+        const previousCategoryId =
+          previousCategory
+            ? Number(previousCategory.id)
             : null;
+        let activeIndex =
+          normalizedCategories.findIndex(
+            function (category) {
+              return (
+                previousCategoryId !== null &&
+                Number(category.id) ===
+                  previousCategoryId
+              );
+            }
+          );
 
-        const firstDishes =
-          firstCategory &&
-            Array.isArray(firstCategory.dishes)
-            ? firstCategory.dishes
+        if (activeIndex < 0) {
+          activeIndex = 0;
+        }
+
+        const activeCategory =
+          normalizedCategories[
+            activeIndex
+          ];
+
+        const activeDishes =
+          activeCategory &&
+            Array.isArray(activeCategory.dishes)
+            ? activeCategory.dishes
             : [];
 
         that.setData({
           loading: false,
           errorMessage: '',
           categories: normalizedCategories,
-          activeIndex: 0,
-          activeDishes: firstDishes,
+          activeIndex: activeIndex,
+          activeDishes: activeDishes,
 
-          // 重新加载菜单时清空购物车
-          cartItems: [],
-          totalCount: 0,
-          totalPrice: '0.00',
+          cartItems:
+            cartSummary.items,
+          totalCount:
+            cartSummary.totalCount,
+          totalPrice:
+            cartSummary.totalPrice,
           cartVisible: false
         });
       })
@@ -465,15 +521,21 @@ Page({
             ? error.message
             : '菜单加载失败';
 
+        const cartSummary =
+          cart.getSummary();
+
         that.setData({
           loading: false,
           errorMessage: message,
           categories: [],
           activeIndex: 0,
           activeDishes: [],
-          cartItems: [],
-          totalCount: 0,
-          totalPrice: '0.00',
+          cartItems:
+            cartSummary.items,
+          totalCount:
+            cartSummary.totalCount,
+          totalPrice:
+            cartSummary.totalPrice,
           cartVisible: false
         });
 
@@ -659,166 +721,166 @@ Page({
       return;
     }
 
-    /*
-     * 重新生成分类和菜品数组。
-     *
-     * 不直接修改原数组，
-     * 可以让微信小程序正确检测到数据变化。
-     */
-    const categories = sourceCategories.map(
-      function (
-        category,
-        currentCategoryIndex
-      ) {
-        if (
-          currentCategoryIndex !== categoryIndex
-        ) {
-          return category;
-        }
+    const dish =
+      sourceDishes[dishIndex];
 
-        const dishes = category.dishes.map(
-          function (
-            dish,
-            currentDishIndex
-          ) {
-            if (
-              currentDishIndex !== dishIndex
-            ) {
-              return dish;
-            }
+    try {
+      cart.changeQuantity(
+        dish,
+        delta
+      );
 
-            const oldQuantity =
-              Number(dish.quantity) || 0;
-
-            const newQuantity = Math.max(
-              0,
-              oldQuantity + delta
-            );
-
-            console.log(
-              '[数量修改]',
-              dish.name,
-              oldQuantity,
-              '→',
-              newQuantity
-            );
-
-            return Object.assign({}, dish, {
-              quantity: newQuantity
-            });
-          }
-        );
-
-        return Object.assign({}, category, {
-          dishes: dishes
-        });
-      }
-    );
-
-    /*
-     * 更新当前分类显示的菜品
-     */
-    const activeCategory =
-      categories[this.data.activeIndex];
-
-    const activeDishes =
-      activeCategory &&
-        Array.isArray(activeCategory.dishes)
-        ? activeCategory.dishes
-        : [];
-
-    this.setData({
-      categories: categories,
-      activeDishes: activeDishes
-    });
-
-    /*
-     * 重新统计购物车
-     */
-    this.refreshCart(categories);
+      this.applyCartState();
+    } catch (error) {
+      wx.showToast({
+        title:
+          error && error.message
+            ? error.message
+            : '购物车更新失败',
+        icon: 'none'
+      });
+    }
   },
 
   /**
-   * 根据全部分类中的菜品数量重新计算购物车
+   * 从共享购物车回填菜单数量和汇总。
    */
-  refreshCart: function (categories) {
-    const cartItems = [];
+  applyCartState: function () {
+    const summary = cart.getSummary();
+    const quantityById = {};
 
-    let totalCount = 0;
-    let totalPriceNumber = 0;
-
-    categories.forEach(
-      function (
-        category,
-        categoryIndex
-      ) {
-        const dishes =
-          category &&
-            Array.isArray(category.dishes)
-            ? category.dishes
-            : [];
-
-        dishes.forEach(
-          function (
-            dish,
-            dishIndex
-          ) {
-            const quantity =
-              Number(dish.quantity) || 0;
-
-            if (quantity <= 0) {
-              return;
-            }
-
-            const price =
-              Number(dish.price) || 0;
-
-            const subtotal =
-              price * quantity;
-
-            cartItems.push({
-              id: dish.id,
-              name: dish.name,
-              price: price,
-              quantity: quantity,
-
-              /*
-               * 弹窗中的加减按钮使用这两个下标，
-               * 找回原分类和原菜品。
-               */
-              categoryIndex: categoryIndex,
-              dishIndex: dishIndex,
-
-              subtotal: subtotal.toFixed(2)
-            });
-
-            totalCount += quantity;
-            totalPriceNumber += subtotal;
-          }
-        );
+    summary.items.forEach(
+      function (item) {
+        quantityById[item.id] =
+          item.quantity;
       }
     );
 
+    const categories =
+      this.data.categories.map(
+        function (category) {
+          const dishes =
+            Array.isArray(category.dishes)
+              ? category.dishes.map(
+                function (dish) {
+                  return Object.assign(
+                    {},
+                    dish,
+                    {
+                      quantity:
+                        quantityById[
+                          dish.id
+                        ] || 0
+                    }
+                  );
+                }
+              )
+              : [];
+
+          return Object.assign(
+            {},
+            category,
+            {
+              dishes: dishes
+            }
+          );
+        }
+      );
+
+    const activeCategory =
+      categories[this.data.activeIndex];
+    const activeDishes =
+      activeCategory &&
+      Array.isArray(activeCategory.dishes)
+        ? activeCategory.dishes
+        : [];
+
+    const cartItems =
+      summary.items.map(
+        function (item) {
+          let categoryIndex = -1;
+          let dishIndex = -1;
+
+          categories.some(
+            function (category, currentCategoryIndex) {
+              const foundIndex =
+                category.dishes.findIndex(
+                  function (dish) {
+                    return (
+                      Number(dish.id) ===
+                      Number(item.id)
+                    );
+                  }
+                );
+
+              if (foundIndex >= 0) {
+                categoryIndex =
+                  currentCategoryIndex;
+                dishIndex = foundIndex;
+                return true;
+              }
+
+              return false;
+            }
+          );
+
+          return Object.assign({}, item, {
+            categoryIndex: categoryIndex,
+            dishIndex: dishIndex
+          });
+        }
+      )
+      .filter(function (item) {
+        return (
+          item.categoryIndex >= 0 &&
+          item.dishIndex >= 0
+        );
+      });
+
     console.log('[购物车刷新]', {
       cartItems: cartItems,
-      totalCount: totalCount,
-      totalPrice: totalPriceNumber.toFixed(2)
+      totalCount: summary.totalCount,
+      totalPrice: summary.totalPrice
     });
 
     this.setData({
+      categories: categories,
+      activeDishes: activeDishes,
       cartItems: cartItems,
-      totalCount: totalCount,
-      totalPrice:
-        totalPriceNumber.toFixed(2),
+      totalCount: summary.totalCount,
+      totalPrice: summary.totalPrice,
 
       /*
        * 最后一份菜品减少到零时，
        * 自动关闭空购物车弹窗。
        */
       cartVisible:
-        totalCount > 0
+        summary.totalCount > 0
           ? this.data.cartVisible
           : false
+    });
+  },
+
+  /**
+   * 进入菜品详情页。
+   */
+  openDishDetail: function (event) {
+    const dishId = Number(
+      event.currentTarget.dataset.id
+    );
+
+    if (isNaN(dishId) || dishId <= 0) {
+      wx.showToast({
+        title: '菜品信息无效',
+        icon: 'none'
+      });
+      return;
+    }
+
+    wx.navigateTo({
+      url:
+        '/pages/dish-detail/index?id=' +
+        dishId
     });
   },
 
@@ -1087,6 +1149,8 @@ Page({
           totalPrice: '0.00',
           cartVisible: false
         });
+
+        cart.clearCart();
 
         console.log('[购物车已清空]');
 

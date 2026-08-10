@@ -1,0 +1,104 @@
+<view class="page">
+
+  <view class="state-box" wx:if="{{loading}}">
+    正在加载菜品详情……
+  </view>
+
+  <view class="state-box" wx:elif="{{errorMessage}}">
+    <view class="error-title">
+      菜品暂不可用
+    </view>
+    <view class="error-text">
+      {{errorMessage}}
+    </view>
+    <button class="retry-button" size="mini" bindtap="retryLoad">
+      重新加载
+    </button>
+  </view>
+
+  <block wx:elif="{{dish}}">
+
+    <swiper
+      class="image-swiper"
+      wx:if="{{images.length > 0}}"
+      indicator-dots="{{images.length > 1}}"
+      indicator-color="rgba(255, 255, 255, 0.55)"
+      indicator-active-color="#07c160"
+      circular="{{images.length > 1}}"
+    >
+      <swiper-item wx:for="{{images}}" wx:key="id">
+        <image
+          class="detail-image"
+          src="{{item.imageUrl}}"
+          mode="aspectFill"
+          data-url="{{item.imageUrl}}"
+          bindtap="previewImage"
+        />
+      </swiper-item>
+    </swiper>
+
+    <view class="image-placeholder" wx:else>
+      暂无菜品图片
+    </view>
+
+    <view class="dish-card">
+      <view class="price-row">
+        <text class="price">
+          ¥{{dish.price}}
+        </text>
+      </view>
+
+      <view class="name-row">
+        <view class="dish-name">
+          {{dish.name}}
+        </view>
+
+        <view class="cart-control">
+          <view
+            class="quantity-button subtract-button"
+            wx:if="{{quantity > 0}}"
+            bindtap="removeFromCart"
+          >
+            −
+          </view>
+
+          <view class="cart-quantity" wx:if="{{quantity > 0}}">
+            {{quantity}}
+          </view>
+
+          <view class="quantity-button add-button" bindtap="addToCart">
+            +
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="description-card">
+      <view class="section-title">
+        商品描述
+      </view>
+
+      <view class="description-section">
+        <view class="description-label">
+          菜品简述
+        </view>
+        <view class="description-text">
+          {{dish.description || '暂无菜品简述'}}
+        </view>
+      </view>
+
+      <view class="description-divider"></view>
+
+      <view class="description-section">
+        <view class="description-label">
+          详细描述
+        </view>
+        <view class="description-text detail-description">
+          {{dish.detailDescription || '暂无详细描述'}}
+        </view>
+      </view>
+    </view>
+
+  </block>
+
+</view>

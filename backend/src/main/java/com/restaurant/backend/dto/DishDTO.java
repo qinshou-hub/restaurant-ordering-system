@@ -21,6 +21,13 @@ public class DishDTO {
     private String description;
 
     /**
+     * 菜品详情页长描述。
+     *
+     * 第一版仅保存纯文本，支持换行。
+     */
+    private String detailDescription;
+
+    /**
      * 菜品图片地址。
      *
      * 当前阶段只保存URL，

@@ -2,7 +2,9 @@ package com.restaurant.backend.controller;
 
 import com.restaurant.backend.common.Result;
 import com.restaurant.backend.dto.DishDTO;
+import com.restaurant.backend.dto.DishDetailVO;
 import com.restaurant.backend.dto.DishVO;
+import com.restaurant.backend.dto.ManagerDishDetailVO;
 import com.restaurant.backend.dto.MenuDishDTO;
 import com.restaurant.backend.service.DishService;
 import org.springframework.web.bind.annotation.*;
@@ -55,6 +57,20 @@ public class DishController {
     }
 
     /**
+     * 顾客查看可见菜品详情。
+     */
+    @GetMapping("/{id}/detail")
+    public Result<DishDetailVO> detail(
+            @PathVariable Long id
+    ) {
+
+        return Result.success(
+                dishService.getDishDetail(id)
+        );
+
+    }
+
+    /**
      * 商家查看全部菜品。
      */
     @GetMapping("/manage")
@@ -64,6 +80,22 @@ public class DishController {
         return Result.success(
                 dishService
                         .getAllManagerDishes()
+        );
+
+    }
+
+    /**
+     * 商家查看指定菜品完整资料。
+     */
+    @GetMapping("/manage/{id}")
+    public Result<ManagerDishDetailVO>
+    getManagerDishDetail(
+            @PathVariable Long id
+    ) {
+
+        return Result.success(
+                dishService
+                        .getManagerDishDetail(id)
         );
 
     }

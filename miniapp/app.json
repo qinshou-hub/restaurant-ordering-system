@@ -2,6 +2,7 @@
   "pages": [
     "pages/index/index",
     "pages/menu/index",
+    "pages/dish-detail/index",
     "pages/orders/index",
     "pages/confirm/index",
     "pages/merchant-home/index",

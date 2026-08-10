@@ -1,15 +1,21 @@
 package com.restaurant.backend.service;
 
 import com.restaurant.backend.dto.DishDTO;
+import com.restaurant.backend.dto.DishDetailVO;
+import com.restaurant.backend.dto.DishImageVO;
 import com.restaurant.backend.dto.DishVO;
+import com.restaurant.backend.dto.ManagerDishDetailVO;
 import com.restaurant.backend.dto.MenuDishDTO;
 import com.restaurant.backend.entity.Category;
 import com.restaurant.backend.entity.Dish;
+import com.restaurant.backend.entity.DishImage;
 import com.restaurant.backend.exception.BusinessException;
 import com.restaurant.backend.repository.CategoryRepository;
+import com.restaurant.backend.repository.DishImageRepository;
 import com.restaurant.backend.repository.DishRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -23,9 +29,12 @@ public class DishService {
 
     private final CategoryRepository categoryRepository;
 
+    private final DishImageRepository dishImageRepository;
+
     public DishService(
             DishRepository dishRepository,
-            CategoryRepository categoryRepository
+            CategoryRepository categoryRepository,
+            DishImageRepository dishImageRepository
     ) {
 
         this.dishRepository =
@@ -33,6 +42,9 @@ public class DishService {
 
         this.categoryRepository =
                 categoryRepository;
+
+        this.dishImageRepository =
+                dishImageRepository;
 
     }
 
@@ -98,6 +110,69 @@ public class DishService {
     }
 
     /**
+     * 顾客查看可见菜品详情。
+     *
+     * 菜品不存在、已下架或所属分类停用时，
+     * 对公开接口统一返回同一条提示。
+     */
+    public DishDetailVO getDishDetail(
+            Long id
+    ) {
+
+        validateDishId(id);
+
+        Dish dish =
+                dishRepository
+                        .findAvailableDetailById(id)
+                        .orElseThrow(
+                                () ->
+                                        new BusinessException(
+                                                "菜品不存在或已下架"
+                                        )
+                        );
+
+        List<DishImageVO> images =
+                getDishImageVOs(id);
+
+        return convertDetailVO(
+                dish,
+                images
+        );
+
+    }
+
+    /**
+     * 商家查看指定菜品完整资料。
+     *
+     * 商家可以读取下架菜品及停用分类中的菜品。
+     */
+    public ManagerDishDetailVO getManagerDishDetail(
+            Long id
+    ) {
+
+        validateDishId(id);
+
+        Dish dish =
+                dishRepository
+                        .findManagerDetailById(id)
+                        .orElseThrow(
+                                () ->
+                                        new BusinessException(
+                                                "菜品不存在"
+                                        )
+                        );
+
+        List<DishImageVO> images =
+                getDishImageVOs(id);
+
+        return convertManagerDetailVO(
+                dish,
+                images
+        );
+
+    }
+
+    /**
      * 商家查看全部菜品。
      */
     public List<DishVO> getAllManagerDishes() {
@@ -142,6 +217,12 @@ public class DishService {
         dish.setDescription(
                 normalizeOptionalText(
                         dto.getDescription()
+                )
+        );
+
+        dish.setDetailDescription(
+                normalizeOptionalText(
+                        dto.getDetailDescription()
                 )
         );
 
@@ -223,6 +304,20 @@ public class DishService {
                         dto.getDescription()
                 )
         );
+
+        /*
+         * 兼容尚未发送detailDescription的旧客户端：
+         * null表示本次不修改，空字符串表示清空。
+         */
+        if (dto.getDetailDescription() != null) {
+
+            dish.setDetailDescription(
+                    normalizeOptionalText(
+                            dto.getDetailDescription()
+                    )
+            );
+
+        }
 
         dish.setImageUrl(
                 normalizeOptionalText(
@@ -357,6 +452,23 @@ public class DishService {
     }
 
     /**
+     * 校验菜品ID。
+     */
+    private void validateDishId(
+            Long id
+    ) {
+
+        if (id == null) {
+
+            throw new BusinessException(
+                    "菜品ID不能为空"
+            );
+
+        }
+
+    }
+
+    /**
      * 根据ID取得分类。
      *
      * 分类即使目前停用，
@@ -485,6 +597,22 @@ public class DishService {
 
         }
 
+        String detailDescription =
+                dto.getDetailDescription();
+
+        if (
+                detailDescription != null
+                        &&
+                        detailDescription.trim().length()
+                                > 10000
+        ) {
+
+            throw new BusinessException(
+                    "菜品详细描述不能超过10000个字符"
+            );
+
+        }
+
     }
 
     /**
@@ -565,6 +693,196 @@ public class DishService {
         );
 
         return dto;
+
+    }
+
+    /**
+     * 查询并转换菜品图片。
+     */
+    private List<DishImageVO> getDishImageVOs(
+            Long dishId
+    ) {
+
+        List<DishImage> images =
+                dishImageRepository
+                        .findByDish_IdOrderBySortOrderAscIdAsc(
+                                dishId
+                        );
+
+        List<DishImageVO> result =
+                new ArrayList<>();
+
+        for (int index = 0;
+             index < images.size();
+             index++) {
+
+            result.add(
+                    convertImageVO(
+                            images.get(index),
+                            index == 0
+                    )
+            );
+
+        }
+
+        return result;
+
+    }
+
+    /**
+     * 菜品图片Entity转VO。
+     */
+    private DishImageVO convertImageVO(
+            DishImage image,
+            boolean cover
+    ) {
+
+        DishImageVO vo =
+                new DishImageVO();
+
+        vo.setId(
+                image.getId()
+        );
+
+        vo.setImageUrl(
+                image.getImageUrl()
+        );
+
+        vo.setSortOrder(
+                image.getSortOrder()
+        );
+
+        vo.setCover(cover);
+
+        return vo;
+
+    }
+
+    /**
+     * 顾客菜品详情VO。
+     */
+    private DishDetailVO convertDetailVO(
+            Dish dish,
+            List<DishImageVO> images
+    ) {
+
+        DishDetailVO vo =
+                new DishDetailVO();
+
+        vo.setId(dish.getId());
+        vo.setName(dish.getName());
+        vo.setPrice(dish.getPrice());
+        vo.setDescription(dish.getDescription());
+        vo.setDetailDescription(
+                dish.getDetailDescription()
+        );
+
+        Category category =
+                dish.getCategory();
+
+        if (category != null) {
+
+            vo.setCategoryId(category.getId());
+            vo.setCategoryName(category.getName());
+
+        }
+
+        vo.setImages(images);
+        vo.setImageUrl(
+                getCompatibleCoverUrl(
+                        dish,
+                        images
+                )
+        );
+
+        return vo;
+
+    }
+
+    /**
+     * 商家菜品详情VO。
+     */
+    private ManagerDishDetailVO convertManagerDetailVO(
+            Dish dish,
+            List<DishImageVO> images
+    ) {
+
+        ManagerDishDetailVO vo =
+                new ManagerDishDetailVO();
+
+        vo.setId(dish.getId());
+        vo.setName(dish.getName());
+        vo.setPrice(dish.getPrice());
+        vo.setDescription(dish.getDescription());
+        vo.setDetailDescription(
+                dish.getDetailDescription()
+        );
+        vo.setStatus(dish.getStatus());
+        vo.setStatusName(
+                getDishStatusName(
+                        dish.getStatus()
+                )
+        );
+
+        Category category =
+                dish.getCategory();
+
+        if (category != null) {
+
+            vo.setCategoryId(category.getId());
+            vo.setCategoryName(category.getName());
+            vo.setCategoryStatus(
+                    category.getStatus()
+            );
+            vo.setCategoryStatusName(
+                    getCategoryStatusName(
+                            category.getStatus()
+                    )
+            );
+
+        }
+
+        vo.setCustomerVisible(
+                Integer.valueOf(STATUS_UP)
+                        .equals(dish.getStatus())
+                        &&
+                        category != null
+                        &&
+                        Integer.valueOf(1)
+                                .equals(category.getStatus())
+        );
+
+        vo.setImages(images);
+        vo.setImageUrl(
+                getCompatibleCoverUrl(
+                        dish,
+                        images
+                )
+        );
+
+        return vo;
+
+    }
+
+    /**
+     * 取得兼容封面地址。
+     *
+     * 图片表有数据时使用第一张；
+     * 图片表为空时回退到旧dish.imageUrl。
+     */
+    private String getCompatibleCoverUrl(
+            Dish dish,
+            List<DishImageVO> images
+    ) {
+
+        if (!images.isEmpty()) {
+
+            return images.get(0)
+                    .getImageUrl();
+
+        }
+
+        return dish.getImageUrl();
 
     }
 

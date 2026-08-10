@@ -38,7 +38,13 @@
                 当前分类暂无菜品
             </view>
 
-            <view wx:for="{{activeDishes}}" wx:key="id" class="dish-card">
+            <view
+                wx:for="{{activeDishes}}"
+                wx:key="id"
+                class="dish-card"
+                data-id="{{item.id}}"
+                bindtap="openDishDetail"
+            >
 
                 <!-- 菜品图片 -->
                 <view class="dish-image-box">
@@ -71,7 +77,7 @@
                         <!-- 数量选择器 -->
                         <view class="quantity-control">
 
-                            <view class="quantity-button minus-button" wx:if="{{item.quantity > 0}}" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" bindtap="subtractDish">
+                            <view class="quantity-button minus-button" wx:if="{{item.quantity > 0}}" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" catchtap="subtractDish">
                                 −
                             </view>
 
@@ -79,7 +85,7 @@
                                 {{item.quantity}}
                             </view>
 
-                            <view class="quantity-button plus-button" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" bindtap="addDish">
+                            <view class="quantity-button plus-button" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" catchtap="addDish">
                                 +
                             </view>
 
@@ -164,7 +170,7 @@
 
                         <view class="cart-item-control">
 
-                            <view class="quantity-button minus-button" data-category-index="{{item.categoryIndex}}" data-dish-index="{{item.dishIndex}}" bindtap="subtractDish">
+                            <view class="quantity-button minus-button" data-category-index="{{item.categoryIndex}}" data-dish-index="{{item.dishIndex}}" catchtap="subtractDish">
                                 −
                             </view>
 
@@ -172,7 +178,7 @@
                                 {{item.quantity}}
                             </view>
 
-                            <view class="quantity-button plus-button" data-category-index="{{item.categoryIndex}}" data-dish-index="{{item.dishIndex}}" bindtap="addDish">
+                            <view class="quantity-button plus-button" data-category-index="{{item.categoryIndex}}" data-dish-index="{{item.dishIndex}}" catchtap="addDish">
                                 +
                             </view>
 

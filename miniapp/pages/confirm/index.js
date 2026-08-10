@@ -6,6 +6,9 @@ const restaurantConfigApi =
     '../../utils/restaurant-config'
   );
 
+const cart =
+  require('../../utils/cart');
+
 Page({
   data: {
     checkoutData: {
@@ -627,6 +630,8 @@ Page({
           'clearMenuCart',
           true
         );
+
+        cart.clearCart();
 
         wx.removeStorageSync(
           'checkoutData'

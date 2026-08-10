@@ -7,6 +7,15 @@ const dishApi =
 const categoryApi =
   require('../../utils/category');
 
+const config =
+  require('../../config');
+
+const MAX_DISH_IMAGES = 6;
+const MAX_IMAGE_SIZE =
+  5 * 1024 * 1024;
+
+let pendingImageSequence = 0;
+
 Page({
   data: {
     loading: false,
@@ -63,8 +72,20 @@ Page({
       price: '',
       categoryId: null,
       description: '',
+      detailDescription: '',
       imageUrl: ''
     },
+
+    // 表单中的已上传图片
+    formImages: [],
+    legacyCoverDisplayUrl: '',
+
+    // 新增菜品保存前或上传失败的临时图片
+    pendingImages: [],
+
+    formLoading: false,
+    uploadingImages: false,
+    imageOperation: '',
 
     formCategoryIndex: 0,
 
@@ -290,7 +311,12 @@ Page({
 
               customerVisible:
                 dish.customerVisible ===
-                true
+                true,
+
+              displayImageUrl:
+                buildImageUrl(
+                  dish.imageUrl
+                )
             }
           );
         }
@@ -575,8 +601,16 @@ Page({
         categoryId:
           defaultCategory.id,
         description: '',
+        detailDescription: '',
         imageUrl: ''
-      }
+      },
+
+      formImages: [],
+      legacyCoverDisplayUrl: '',
+      pendingImages: [],
+      formLoading: false,
+      uploadingImages: false,
+      imageOperation: ''
     });
   },
 
@@ -599,7 +633,7 @@ Page({
       return;
     }
 
-    const dish =
+    const summaryDish =
       this.data.allDishes.find(
         function (item) {
           return (
@@ -609,7 +643,7 @@ Page({
         }
       );
 
-    if (!dish) {
+    if (!summaryDish) {
       wx.showToast({
         title: '没有找到菜品',
         icon: 'none'
@@ -618,71 +652,172 @@ Page({
       return;
     }
 
-    let categoryIndex =
-      this.data.categories.findIndex(
-        function (category) {
-          return (
-            Number(category.id) ===
-            Number(
-              dish.categoryId
-            )
-          );
-        }
-      );
-
-    if (categoryIndex < 0) {
-      categoryIndex = 0;
-    }
-
     this.setData({
       formVisible: true,
       editingId: dishId,
       formTitle: '修改菜品',
-
-      formCategoryIndex:
-        categoryIndex,
-
+      formLoading: true,
+      formImages: [],
+      legacyCoverDisplayUrl:
+        buildImageUrl(
+          summaryDish.imageUrl
+        ),
+      pendingImages: [],
+      uploadingImages: false,
+      imageOperation: '',
       formData: {
         name:
-          dish.name || '',
+          summaryDish.name || '',
 
         price:
           String(
-            dish.price !== null &&
-            dish.price !== undefined
-              ? dish.price
+            summaryDish.price !== null &&
+            summaryDish.price !== undefined
+              ? summaryDish.price
               : ''
           ),
 
         categoryId:
-          dish.categoryId,
+          summaryDish.categoryId,
 
         description:
-          dish.description || '',
+          summaryDish.description || '',
+
+        detailDescription: '',
 
         imageUrl:
-          dish.imageUrl || ''
+          summaryDish.imageUrl || ''
       }
     });
+
+    const that = this;
+
+    dishApi
+      .getManageDishDetail(dishId)
+      .then(function (dish) {
+        let categoryIndex =
+          that.data.categories.findIndex(
+            function (category) {
+              return (
+                Number(category.id) ===
+                Number(
+                  dish.categoryId
+                )
+              );
+            }
+          );
+
+        if (categoryIndex < 0) {
+          categoryIndex = 0;
+        }
+
+        that.setData({
+          formLoading: false,
+          formCategoryIndex:
+            categoryIndex,
+          formData: {
+            name: dish.name || '',
+            price: String(
+              dish.price !== null &&
+              dish.price !== undefined
+                ? dish.price
+                : ''
+            ),
+            categoryId:
+              dish.categoryId,
+            description:
+              dish.description || '',
+            detailDescription:
+              dish.detailDescription || '',
+            imageUrl:
+              dish.imageUrl || ''
+          },
+          formImages:
+            normalizeImages(
+              dish.images
+            ),
+          legacyCoverDisplayUrl:
+            buildImageUrl(
+              dish.imageUrl
+            )
+        });
+      })
+      .catch(function (error) {
+        that.setData({
+          formVisible: false,
+          editingId: null,
+          formLoading: false
+        });
+
+        wx.showToast({
+          title:
+            error && error.message
+              ? error.message
+              : '菜品详情加载失败',
+          icon: 'none',
+          duration: 3000
+        });
+      });
   },
 
   /**
    * 关闭表单。
    */
   closeForm: function () {
-    if (this.data.submitting) {
+    if (
+      this.data.submitting ||
+      this.data.formLoading ||
+      this.data.uploadingImages ||
+      this.data.imageOperation
+    ) {
       return;
     }
+
+    if (
+      this.data.pendingImages
+        .length > 0
+    ) {
+      const that = this;
+
+      wx.showModal({
+        title: '放弃未上传图片',
+        content:
+          '关闭后，尚未上传的临时图片将被移除。确定关闭吗？',
+
+        success: function (result) {
+          if (result.confirm) {
+            that.resetForm();
+          }
+        }
+      });
+
+      return;
+    }
+
+    this.resetForm();
+  },
+
+  /**
+   * 无确认地重置表单状态。
+   */
+  resetForm: function () {
 
     this.setData({
       formVisible: false,
       editingId: null,
+      formLoading: false,
+      uploadingImages: false,
+      imageOperation: '',
+      formImages: [],
+      legacyCoverDisplayUrl: '',
+      pendingImages: [],
 
       formData: {
         name: '',
         price: '',
         categoryId: null,
         description: '',
+        detailDescription: '',
         imageUrl: ''
       }
     });
@@ -718,9 +853,11 @@ Page({
     });
   },
 
-  inputImageUrl: function (event) {
+  inputDetailDescription: function (
+    event
+  ) {
     this.setData({
-      'formData.imageUrl':
+      'formData.detailDescription':
         event.detail.value
     });
   },
@@ -760,7 +897,12 @@ Page({
   submitForm: function () {
     const that = this;
 
-    if (that.data.submitting) {
+    if (
+      that.data.submitting ||
+      that.data.formLoading ||
+      that.data.uploadingImages ||
+      that.data.imageOperation
+    ) {
       return;
     }
 
@@ -787,12 +929,22 @@ Page({
         ''
       ).trim();
 
-    const imageUrl =
+    const detailDescription =
       String(
         that.data
-          .formData.imageUrl ||
+          .formData
+          .detailDescription ||
         ''
       ).trim();
+
+    const imageUrl =
+      that.data.formImages.length > 0
+        ? that.data.formImages[0]
+            .imageUrl
+        : String(
+            that.data.formData
+              .imageUrl || ''
+          ).trim();
 
     if (!name) {
       wx.showToast({
@@ -850,6 +1002,19 @@ Page({
       return;
     }
 
+    if (
+      detailDescription.length >
+      10000
+    ) {
+      wx.showToast({
+        title:
+          '详细描述不能超过10000个字符',
+        icon: 'none'
+      });
+
+      return;
+    }
+
     const requestData = {
       name: name,
       price: price,
@@ -857,6 +1022,8 @@ Page({
         categoryId,
       description:
         description,
+      detailDescription:
+        detailDescription,
       imageUrl:
         imageUrl
     };
@@ -887,11 +1054,62 @@ Page({
           dish
         );
 
+        const savedDishId =
+          Number(
+            editingId === null
+              ? dish.id
+              : editingId
+          );
+
+        if (
+          isNaN(savedDishId) ||
+          savedDishId <= 0
+        ) {
+          return Promise.reject({
+            message:
+              '菜品已保存，但没有取得有效菜品ID'
+          });
+        }
+
         that.setData({
-          submitting: false,
-          formVisible: false,
-          editingId: null
+          editingId: savedDishId,
+          formTitle: '修改菜品'
         });
+
+        return that
+          .uploadPendingImages(
+            savedDishId,
+            false
+          )
+          .then(function (summary) {
+            return {
+              dish: dish,
+              summary: summary
+            };
+          });
+      })
+      .then(function (result) {
+        const summary =
+          result.summary;
+
+        that.setData({
+          submitting: false
+        });
+
+        if (summary.failCount > 0) {
+          wx.showModal({
+            title: '菜品已保存',
+            content:
+              '菜品资料已经保存，但有 ' +
+              summary.failCount +
+              ' 张图片上传失败。可在当前表单中重试或移除。',
+            showCancel: false
+          });
+
+          return;
+        }
+
+        that.resetForm();
 
         wx.showToast({
           title:
@@ -922,6 +1140,583 @@ Page({
           duration: 3000
         });
       });
+  },
+
+  /**
+   * 从相册或相机选择菜品图片。
+   */
+  chooseDishImages: function () {
+    if (
+      this.data.formLoading ||
+      this.data.submitting ||
+      this.data.uploadingImages ||
+      this.data.imageOperation
+    ) {
+      return;
+    }
+
+    const currentCount =
+      this.data.formImages.length +
+      this.data.pendingImages.length;
+
+    const remaining =
+      MAX_DISH_IMAGES -
+      currentCount;
+
+    if (remaining <= 0) {
+      wx.showToast({
+        title: '每个菜品最多6张图片',
+        icon: 'none'
+      });
+
+      return;
+    }
+
+    const that = this;
+
+    wx.chooseMedia({
+      count: remaining,
+      mediaType: ['image'],
+      sourceType: [
+        'album',
+        'camera'
+      ],
+      sizeType: ['compressed'],
+
+      success: function (result) {
+        const tempFiles =
+          Array.isArray(result.tempFiles)
+            ? result.tempFiles
+            : [];
+
+        const accepted = [];
+        let rejectedCount = 0;
+
+        tempFiles.forEach(
+          function (file) {
+            const fileSize =
+              Number(file.size) || 0;
+
+            if (
+              !file.tempFilePath ||
+              fileSize <= 0 ||
+              fileSize > MAX_IMAGE_SIZE
+            ) {
+              rejectedCount += 1;
+              return;
+            }
+
+            pendingImageSequence += 1;
+
+            accepted.push({
+              localId:
+                'pending-' +
+                Date.now() +
+                '-' +
+                pendingImageSequence,
+              tempFilePath:
+                file.tempFilePath,
+              fileSize: fileSize,
+              status: 'pending',
+              errorMessage: ''
+            });
+          }
+        );
+
+        that.setData({
+          pendingImages:
+            that.data.pendingImages
+              .concat(accepted)
+        });
+
+        if (rejectedCount > 0) {
+          wx.showToast({
+            title:
+              rejectedCount +
+              '张图片无效或超过5MB',
+            icon: 'none',
+            duration: 3000
+          });
+        }
+
+        if (
+          accepted.length > 0 &&
+          that.data.editingId !== null
+        ) {
+          that.uploadPendingImages(
+            that.data.editingId,
+            true
+          );
+        }
+      }
+    });
+  },
+
+  /**
+   * 顺序上传当前所有待处理或失败图片。
+   */
+  uploadPendingImages: function (
+    dishId,
+    showResult
+  ) {
+    const that = this;
+
+    if (that.data.uploadingImages) {
+      return Promise.resolve({
+        successCount: 0,
+        failCount: 0
+      });
+    }
+
+    const queue =
+      that.data.pendingImages.filter(
+        function (image) {
+          return (
+            image.status ===
+              'pending' ||
+            image.status === 'failed'
+          );
+        }
+      );
+
+    if (queue.length <= 0) {
+      return Promise.resolve({
+        successCount: 0,
+        failCount: 0
+      });
+    }
+
+    that.setData({
+      uploadingImages: true
+    });
+
+    let successCount = 0;
+    let failCount = 0;
+
+    function uploadNext(index) {
+      if (index >= queue.length) {
+        that.setData({
+          uploadingImages: false
+        });
+
+        if (showResult) {
+          if (failCount > 0) {
+            wx.showToast({
+              title:
+                failCount +
+                '张图片上传失败，可重试',
+              icon: 'none',
+              duration: 3000
+            });
+          } else {
+            wx.showToast({
+              title: '图片上传成功',
+              icon: 'success'
+            });
+          }
+        }
+
+        return Promise.resolve({
+          successCount: successCount,
+          failCount: failCount
+        });
+      }
+
+      const pending = queue[index];
+
+      that.updatePendingImage(
+        pending.localId,
+        {
+          status: 'uploading',
+          errorMessage: ''
+        }
+      );
+
+      return dishApi
+        .uploadDishImage(
+          dishId,
+          pending.tempFilePath
+        )
+        .then(function (image) {
+          successCount += 1;
+
+          const remainingPending =
+            that.data.pendingImages
+              .filter(
+                function (item) {
+                  return (
+                    item.localId !==
+                    pending.localId
+                  );
+                }
+              );
+
+          const formImages =
+            normalizeImages(
+              that.data.formImages
+                .concat([image])
+            );
+
+          that.setData({
+            pendingImages:
+              remainingPending,
+            formImages: formImages,
+            'formData.imageUrl':
+              formImages.length > 0
+                ? formImages[0]
+                    .imageUrl
+                : ''
+          });
+        })
+        .catch(function (error) {
+          failCount += 1;
+
+          that.updatePendingImage(
+            pending.localId,
+            {
+              status: 'failed',
+              errorMessage:
+                error && error.message
+                  ? error.message
+                  : '上传失败'
+            }
+          );
+        })
+        .then(function () {
+          return uploadNext(index + 1);
+        });
+    }
+
+    return uploadNext(0);
+  },
+
+  updatePendingImage: function (
+    localId,
+    changes
+  ) {
+    this.setData({
+      pendingImages:
+        this.data.pendingImages.map(
+          function (image) {
+            if (
+              image.localId !== localId
+            ) {
+              return image;
+            }
+
+            return Object.assign(
+              {},
+              image,
+              changes
+            );
+          }
+        )
+    });
+  },
+
+  retryPendingImage: function () {
+    if (this.data.editingId === null) {
+      wx.showToast({
+        title: '请先保存菜品资料',
+        icon: 'none'
+      });
+
+      return;
+    }
+
+    this.uploadPendingImages(
+      this.data.editingId,
+      true
+    );
+  },
+
+  removePendingImage: function (event) {
+    if (this.data.uploadingImages) {
+      return;
+    }
+
+    const localId =
+      event.currentTarget
+        .dataset.id;
+
+    this.setData({
+      pendingImages:
+        this.data.pendingImages
+          .filter(
+            function (image) {
+              return (
+                image.localId !==
+                localId
+              );
+            }
+          )
+    });
+  },
+
+  deleteFormImage: function (event) {
+    if (
+      this.data.uploadingImages ||
+      this.data.imageOperation
+    ) {
+      return;
+    }
+
+    const imageId =
+      Number(
+        event.currentTarget.dataset.id
+      );
+
+    if (isNaN(imageId)) {
+      return;
+    }
+
+    const that = this;
+
+    wx.showModal({
+      title: '删除图片',
+      content:
+        '删除后无法从系统恢复，确定继续吗？',
+
+      success: function (result) {
+        if (!result.confirm) {
+          return;
+        }
+
+        that.setData({
+          imageOperation:
+            'delete-' + imageId
+        });
+
+        dishApi
+          .deleteDishImage(
+            that.data.editingId,
+            imageId
+          )
+          .then(function (images) {
+            const normalized =
+              normalizeImages(images);
+
+            that.setData({
+              imageOperation: '',
+              formImages: normalized,
+              'formData.imageUrl':
+                normalized.length > 0
+                  ? normalized[0]
+                      .imageUrl
+                  : ''
+            });
+
+            wx.showToast({
+              title: '图片已删除',
+              icon: 'success'
+            });
+          })
+          .catch(function (error) {
+            that.setData({
+              imageOperation: ''
+            });
+
+            wx.showToast({
+              title:
+                error && error.message
+                  ? error.message
+                  : '图片删除失败',
+              icon: 'none'
+            });
+          });
+      }
+    });
+  },
+
+  moveFormImage: function (event) {
+    const index =
+      Number(
+        event.currentTarget
+          .dataset.index
+      );
+    const direction =
+      Number(
+        event.currentTarget
+          .dataset.direction
+      );
+
+    const targetIndex =
+      index + direction;
+
+    if (
+      isNaN(index) ||
+      isNaN(direction) ||
+      targetIndex < 0 ||
+      targetIndex >=
+        this.data.formImages.length
+    ) {
+      return;
+    }
+
+    const reordered =
+      this.data.formImages.slice();
+
+    const temporary = reordered[index];
+    reordered[index] =
+      reordered[targetIndex];
+    reordered[targetIndex] = temporary;
+
+    this.submitImageOrder(
+      reordered,
+      '图片顺序已更新'
+    );
+  },
+
+  setImageCover: function (event) {
+    const index =
+      Number(
+        event.currentTarget
+          .dataset.index
+      );
+
+    if (
+      isNaN(index) ||
+      index <= 0 ||
+      index >=
+        this.data.formImages.length
+    ) {
+      return;
+    }
+
+    const reordered =
+      this.data.formImages.slice();
+    const selected =
+      reordered.splice(index, 1)[0];
+
+    reordered.unshift(selected);
+
+    this.submitImageOrder(
+      reordered,
+      '封面已更新'
+    );
+  },
+
+  submitImageOrder: function (
+    reordered,
+    successTitle
+  ) {
+    if (
+      this.data.editingId === null ||
+      this.data.uploadingImages ||
+      this.data.imageOperation
+    ) {
+      return;
+    }
+
+    const that = this;
+
+    that.setData({
+      imageOperation: 'order'
+    });
+
+    dishApi
+      .reorderDishImages(
+        that.data.editingId,
+        reordered.map(
+          function (image) {
+            return image.id;
+          }
+        )
+      )
+      .then(function (images) {
+        const normalized =
+          normalizeImages(images);
+
+        that.setData({
+          imageOperation: '',
+          formImages: normalized,
+          'formData.imageUrl':
+            normalized.length > 0
+              ? normalized[0].imageUrl
+              : ''
+        });
+
+        wx.showToast({
+          title: successTitle,
+          icon: 'success'
+        });
+      })
+      .catch(function (error) {
+        that.setData({
+          imageOperation: ''
+        });
+
+        wx.showToast({
+          title:
+            error && error.message
+              ? error.message
+              : '图片顺序更新失败',
+          icon: 'none'
+        });
+      });
+  },
+
+  clearLegacyCover: function () {
+    if (
+      this.data.formImages.length > 0 ||
+      this.data.uploadingImages
+    ) {
+      return;
+    }
+
+    this.setData({
+      'formData.imageUrl': '',
+      legacyCoverDisplayUrl: ''
+    });
+  },
+
+  previewFormImage: function (event) {
+    const current =
+      event.currentTarget.dataset.url;
+    const urls =
+      this.data.formImages.map(
+        function (image) {
+          return image.displayUrl;
+        }
+      );
+
+    if (current && urls.length > 0) {
+      wx.previewImage({
+        current: current,
+        urls: urls
+      });
+    }
+  },
+
+  previewPendingImage: function (event) {
+    const current =
+      event.currentTarget.dataset.url;
+    const urls =
+      this.data.pendingImages.map(
+        function (image) {
+          return image.tempFilePath;
+        }
+      );
+
+    if (current && urls.length > 0) {
+      wx.previewImage({
+        current: current,
+        urls: urls
+      });
+    }
+  },
+
+  previewLegacyCover: function () {
+    const url = buildImageUrl(
+      this.data.formData.imageUrl
+    );
+
+    if (url) {
+      wx.previewImage({
+        current: url,
+        urls: [url]
+      });
+    }
   },
 
   /**
@@ -1095,3 +1890,67 @@ Page({
     this.checkMerchantAndLoad();
   }
 });
+
+/**
+ * 将后端相对图片地址转换为小程序可访问地址。
+ */
+function buildImageUrl(imageUrl) {
+  const value = String(
+    imageUrl || ''
+  ).trim();
+
+  if (!value) {
+    return '';
+  }
+
+  if (/^https?:\/\//i.test(value)) {
+    return value;
+  }
+
+  return config.BASE_URL +
+    (value.indexOf('/') === 0
+      ? value
+      : '/' + value);
+}
+
+/**
+ * 统一图片顺序、封面标记和展示URL。
+ */
+function normalizeImages(images) {
+  const source =
+    Array.isArray(images)
+      ? images.slice()
+      : [];
+
+  source.sort(
+    function (left, right) {
+      const sortDifference =
+        Number(left.sortOrder) -
+        Number(right.sortOrder);
+
+      if (sortDifference !== 0) {
+        return sortDifference;
+      }
+
+      return Number(left.id) -
+        Number(right.id);
+    }
+  );
+
+  return source.map(
+    function (image, index) {
+      return Object.assign(
+        {},
+        image,
+        {
+          sortOrder: index,
+          cover: index === 0,
+          displayUrl:
+            buildImageUrl(
+              image.imageUrl
+            )
+        }
+      );
+    }
+  );
+}

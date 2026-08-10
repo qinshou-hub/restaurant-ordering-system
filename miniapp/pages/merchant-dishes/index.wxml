@@ -211,10 +211,18 @@
       </view>
 
       <view
-        class="image-url"
-        wx:if="{{item.imageUrl}}"
+        class="dish-cover-box"
+        wx:if="{{item.displayImageUrl}}"
       >
-        图片地址：{{item.imageUrl}}
+        <image
+          class="dish-cover-image"
+          src="{{item.displayImageUrl}}"
+          mode="aspectFill"
+        />
+
+        <text class="dish-cover-label">
+          菜单封面
+        </text>
       </view>
 
     </view>
@@ -290,6 +298,15 @@
       class="form-scroll"
       scroll-y="true"
     >
+
+      <view
+        class="form-loading"
+        wx:if="{{formLoading}}"
+      >
+        正在加载菜品详情……
+      </view>
+
+      <block wx:else>
 
       <view class="form-field">
 
@@ -371,21 +388,207 @@
       <view class="form-field">
 
         <view class="field-label">
-          图片地址
+          详细描述
         </view>
 
-        <input
-          class="field-input"
-          placeholder="暂时可留空"
-          value="{{formData.imageUrl}}"
-          bindinput="inputImageUrl"
+        <textarea
+          class="field-textarea detail-textarea"
+          placeholder="可填写食材、口味、分量等详细说明，支持换行"
+          maxlength="10000"
+          value="{{formData.detailDescription}}"
+          bindinput="inputDetailDescription"
         />
 
-        <view class="field-tip">
-          当前阶段只保存图片URL，暂不上传图片文件。
+        <view class="field-count">
+          {{formData.detailDescription.length}} / 10000
         </view>
 
       </view>
+
+      <view class="form-field image-manager">
+
+        <view class="image-manager-header">
+          <view class="field-label image-manager-label">
+            菜品图片
+          </view>
+
+          <text class="image-count">
+            {{formImages.length + pendingImages.length}} / 6
+          </text>
+        </view>
+
+        <view class="image-cover-tip">
+          第一张图片将作为菜单封面，其余图片仅在菜品详情页展示。
+        </view>
+
+        <view
+          class="legacy-cover"
+          wx:if="{{formImages.length === 0 && formData.imageUrl}}"
+        >
+          <image
+            class="legacy-cover-image"
+            src="{{legacyCoverDisplayUrl}}"
+            mode="aspectFill"
+            bindtap="previewLegacyCover"
+          />
+
+          <view class="legacy-cover-content">
+            <view class="legacy-cover-title">
+              旧版URL封面
+            </view>
+            <view class="legacy-cover-tip">
+              上传第一张新图片后将自动替换。
+            </view>
+            <text
+              class="legacy-cover-clear"
+              bindtap="clearLegacyCover"
+            >
+              清除旧封面
+            </text>
+          </view>
+        </view>
+
+        <view class="image-grid">
+
+          <view
+            class="image-item"
+            wx:for="{{formImages}}"
+            wx:key="id"
+            wx:for-item="image"
+            wx:for-index="imageIndex"
+          >
+            <image
+              class="managed-image"
+              src="{{image.displayUrl}}"
+              mode="aspectFill"
+              data-url="{{image.displayUrl}}"
+              bindtap="previewFormImage"
+            />
+
+            <view
+              class="cover-badge"
+              wx:if="{{imageIndex === 0}}"
+            >
+              封面
+            </view>
+
+            <view class="image-actions">
+              <text
+                wx:if="{{imageIndex > 0}}"
+                data-index="{{imageIndex}}"
+                catchtap="setImageCover"
+              >
+                设封面
+              </text>
+
+              <text
+                wx:if="{{imageIndex > 0}}"
+                data-index="{{imageIndex}}"
+                data-direction="-1"
+                catchtap="moveFormImage"
+              >
+                左移
+              </text>
+
+              <text
+                wx:if="{{imageIndex < formImages.length - 1}}"
+                data-index="{{imageIndex}}"
+                data-direction="1"
+                catchtap="moveFormImage"
+              >
+                右移
+              </text>
+
+              <text
+                class="image-delete"
+                data-id="{{image.id}}"
+                catchtap="deleteFormImage"
+              >
+                删除
+              </text>
+            </view>
+
+            <view
+              class="image-operating"
+              wx:if="{{imageOperation}}"
+            >
+              处理中
+            </view>
+          </view>
+
+          <view
+            class="image-item pending-image-item"
+            wx:for="{{pendingImages}}"
+            wx:key="localId"
+            wx:for-item="pending"
+          >
+            <image
+              class="managed-image"
+              src="{{pending.tempFilePath}}"
+              mode="aspectFill"
+              data-url="{{pending.tempFilePath}}"
+              bindtap="previewPendingImage"
+            />
+
+            <view class="pending-status {{pending.status}}">
+              {{pending.status === 'uploading'
+                ? '上传中'
+                : (pending.status === 'failed'
+                  ? '上传失败'
+                  : '待上传')}}
+            </view>
+
+            <text
+              class="pending-remove"
+              wx:if="{{pending.status !== 'uploading'}}"
+              data-id="{{pending.localId}}"
+              catchtap="removePendingImage"
+            >
+              ×
+            </text>
+
+            <view
+              class="pending-error"
+              wx:if="{{pending.errorMessage}}"
+            >
+              {{pending.errorMessage}}
+            </view>
+          </view>
+
+          <view
+            class="image-add-item"
+            wx:if="{{formImages.length + pendingImages.length < 6}}"
+            bindtap="chooseDishImages"
+          >
+            <text class="image-add-plus">
+              ＋
+            </text>
+            <text>
+              选择图片
+            </text>
+          </view>
+
+        </view>
+
+        <view
+          class="uploading-tip"
+          wx:if="{{uploadingImages}}"
+        >
+          正在上传图片，请不要关闭页面……
+        </view>
+
+        <button
+          class="retry-upload-button"
+          size="mini"
+          wx:if="{{pendingImages.length > 0 && editingId !== null && !uploadingImages}}"
+          bindtap="retryPendingImage"
+        >
+          重试未上传图片
+        </button>
+
+      </view>
+
+      </block>
 
     </scroll-view>
 
@@ -393,7 +596,7 @@
 
       <button
         class="cancel-form-button"
-        disabled="{{submitting}}"
+        disabled="{{submitting || formLoading || uploadingImages || imageOperation}}"
         bindtap="closeForm"
       >
         取消
@@ -402,13 +605,15 @@
       <button
         class="submit-form-button"
         type="primary"
-        loading="{{submitting}}"
-        disabled="{{submitting}}"
+        loading="{{submitting || uploadingImages}}"
+        disabled="{{submitting || formLoading || uploadingImages || imageOperation}}"
         bindtap="submitForm"
       >
-        {{submitting
-          ? '保存中……'
-          : '保存'}}
+        {{uploadingImages
+          ? '上传图片中……'
+          : (submitting
+            ? '保存中……'
+            : '保存')}}
       </button>
 
     </view>
