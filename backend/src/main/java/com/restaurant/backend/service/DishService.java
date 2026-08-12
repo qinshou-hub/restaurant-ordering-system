@@ -1,5 +1,6 @@
 package com.restaurant.backend.service;
 
+import com.restaurant.backend.common.DishType;
 import com.restaurant.backend.dto.DishDTO;
 import com.restaurant.backend.dto.DishDetailVO;
 import com.restaurant.backend.dto.DishImageVO;
@@ -31,10 +32,13 @@ public class DishService {
 
     private final DishImageRepository dishImageRepository;
 
+    private final DishPackageService dishPackageService;
+
     public DishService(
             DishRepository dishRepository,
             CategoryRepository categoryRepository,
-            DishImageRepository dishImageRepository
+            DishImageRepository dishImageRepository,
+            DishPackageService dishPackageService
     ) {
 
         this.dishRepository =
@@ -45,6 +49,9 @@ public class DishService {
 
         this.dishImageRepository =
                 dishImageRepository;
+
+        this.dishPackageService =
+                dishPackageService;
 
     }
 
@@ -232,13 +239,20 @@ public class DishService {
                 )
         );
 
+        DishType dishType =
+                parseDishType(dto.getDishType());
+
+        dish.setDishType(dishType);
+
         /*
          * 新增菜品默认上架。
          *
          * 前端不能决定status。
          */
         dish.setStatus(
-                STATUS_UP
+                dishType == DishType.PACKAGE
+                        ? STATUS_DOWN
+                        : STATUS_UP
         );
 
         dish.setCategory(
@@ -282,6 +296,48 @@ public class DishService {
                                                 "菜品不存在"
                                         )
                         );
+
+        DishType currentType =
+                normalizeDishType(
+                        dish.getDishType()
+                );
+
+        DishType requestedType =
+                dto.getDishType() == null
+                        ? currentType
+                        : parseDishType(
+                                dto.getDishType()
+                        );
+
+        if (
+                currentType == DishType.PACKAGE
+                        &&
+                        requestedType == DishType.NORMAL
+                        &&
+                        dishPackageService
+                                .hasPackageConfig(id)
+        ) {
+
+            throw new BusinessException(
+                    "已有套餐配置的菜品不能直接改为普通菜品"
+            );
+
+        }
+
+        if (
+                currentType == DishType.NORMAL
+                        &&
+                        requestedType == DishType.PACKAGE
+                        &&
+                        Integer.valueOf(STATUS_UP)
+                                .equals(dish.getStatus())
+        ) {
+
+            dish.setStatus(STATUS_DOWN);
+
+        }
+
+        dish.setDishType(requestedType);
 
         Category category =
                 getCategory(
@@ -387,6 +443,17 @@ public class DishService {
 
         Dish dish =
                 getDishEntity(id);
+
+        if (
+                normalizeDishType(
+                        dish.getDishType()
+                ) == DishType.PACKAGE
+        ) {
+
+            dishPackageService
+                    .validatePackageReadyForSale(id);
+
+        }
 
         if (
                 Integer.valueOf(
@@ -597,6 +664,12 @@ public class DishService {
 
         }
 
+        if (dto.getDishType() != null) {
+
+            parseDishType(dto.getDishType());
+
+        }
+
         String detailDescription =
                 dto.getDetailDescription();
 
@@ -692,7 +765,50 @@ public class DishService {
                 dish.getImageUrl()
         );
 
+        DishType dishType = dish.getDishType() == null
+                ? DishType.NORMAL
+                : dish.getDishType();
+
+        dto.setDishType(dishType.name());
+        dto.setPackageDish(dishType == DishType.PACKAGE);
+
         return dto;
+
+    }
+
+    private DishType parseDishType(
+            String value
+    ) {
+
+        if (value == null || value.isBlank()) {
+
+            return DishType.NORMAL;
+
+        }
+
+        try {
+
+            return DishType.valueOf(
+                    value.trim().toUpperCase()
+            );
+
+        } catch (IllegalArgumentException exception) {
+
+            throw new BusinessException(
+                    "菜品类型只能是NORMAL或PACKAGE"
+            );
+
+        }
+
+    }
+
+    private DishType normalizeDishType(
+            DishType value
+    ) {
+
+        return value == null
+                ? DishType.NORMAL
+                : value;
 
     }
 
@@ -769,6 +885,14 @@ public class DishService {
         DishDetailVO vo =
                 new DishDetailVO();
 
+        DishType dishType =
+                normalizeDishType(dish.getDishType());
+
+        vo.setDishType(dishType.name());
+        vo.setPackageDish(
+                dishType == DishType.PACKAGE
+        );
+
         vo.setId(dish.getId());
         vo.setName(dish.getName());
         vo.setPrice(dish.getPrice());
@@ -809,6 +933,16 @@ public class DishService {
 
         ManagerDishDetailVO vo =
                 new ManagerDishDetailVO();
+
+        DishType dishType =
+                normalizeDishType(
+                        dish.getDishType()
+                );
+
+        vo.setDishType(dishType.name());
+        vo.setPackageDish(
+                dishType == DishType.PACKAGE
+        );
 
         vo.setId(dish.getId());
         vo.setName(dish.getName());
@@ -895,6 +1029,19 @@ public class DishService {
 
         DishVO vo =
                 new DishVO();
+
+        DishType dishType =
+                normalizeDishType(
+                        dish.getDishType()
+                );
+
+        vo.setDishType(
+                dishType.name()
+        );
+
+        vo.setPackageDish(
+                dishType == DishType.PACKAGE
+        );
 
         vo.setId(
                 dish.getId()

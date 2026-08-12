@@ -14,7 +14,9 @@ Page({
     errorMessage: '',
     dish: null,
     images: [],
-    quantity: 0
+    quantity: 0,
+    packageSelectorVisible: false,
+    initialPackageSelections: []
   },
 
   onLoad: function (options) {
@@ -176,6 +178,14 @@ Page({
       return;
     }
 
+    if (dish.dishType === 'PACKAGE') {
+      this.setData({
+        initialPackageSelections: cart.getLastPackageSelection(dish.id),
+        packageSelectorVisible: true
+      });
+      return;
+    }
+
     try {
       const summary =
         cart.changeQuantity(dish, 1);
@@ -211,7 +221,8 @@ Page({
     }
 
     try {
-      cart.changeQuantity(dish, -1);
+      if (dish.dishType === 'PACKAGE') cart.subtractLatestPackage(dish.id);
+      else cart.changeQuantity(dish, -1);
 
       this.setData({
         quantity:
@@ -225,6 +236,22 @@ Page({
             : '购物车更新失败',
         icon: 'none'
       });
+    }
+  },
+
+  closePackageSelector: function () {
+    this.setData({ packageSelectorVisible: false });
+  },
+
+  confirmPackageSelection: function (event) {
+    try {
+      cart.addPackage(this.data.dish, event.detail);
+      this.setData({
+        packageSelectorVisible: false,
+        quantity: cart.getQuantity(this.data.dish.id)
+      });
+    } catch (error) {
+      wx.showToast({ title: error.message || '加入套餐失败', icon: 'none' });
     }
   },
 

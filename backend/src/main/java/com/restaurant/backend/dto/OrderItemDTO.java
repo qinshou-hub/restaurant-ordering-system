@@ -3,6 +3,8 @@ package com.restaurant.backend.dto;
 
 import lombok.Data;
 
+import java.util.List;
+
 
 @Data
 public class OrderItemDTO {
@@ -18,6 +20,10 @@ public class OrderItemDTO {
 
 
     private Integer quantity;
+
+    private String dishType;
+
+    private List<OrderItemOptionDTO> packageSelections;
 
 
 }

@@ -146,6 +146,16 @@
     wx:key="id"
   >
 
+    <view class="compact-cover-box">
+      <image class="compact-cover-image" wx:if="{{item.displayImageUrl}}" src="{{item.displayImageUrl}}" mode="aspectFill" />
+      <view class="compact-cover-placeholder" wx:else>暂无封面</view>
+      <view class="compact-status {{item.status === 1 ? 'status-up' : 'status-down'}}">{{item.statusName}}</view>
+    </view>
+
+    <view class="compact-name">{{item.name}}</view>
+    <view class="compact-price">¥{{item.priceText}}</view>
+    <view class="compact-category">{{item.categoryName || '未分类'}}</view>
+
     <view class="dish-header">
 
       <view class="dish-header-main">
@@ -169,6 +179,13 @@
     </view>
 
     <view class="dish-meta">
+
+      <view class="meta-row">
+        <text class="meta-label">类型</text>
+        <text class="dish-type-text {{item.dishType === 'PACKAGE' ? 'package-type-text' : ''}}">
+          {{item.dishType === 'PACKAGE' ? '套餐' : '普通菜品'}}
+        </text>
+      </view>
 
       <view class="meta-row">
         <text class="meta-label">
@@ -309,6 +326,25 @@
       <block wx:else>
 
       <view class="form-field">
+        <view class="field-label">商品类型</view>
+        <picker
+          mode="selector"
+          range="{{dishTypeOptions}}"
+          range-key="label"
+          value="{{dishTypeIndex}}"
+          bindchange="changeDishType"
+        >
+          <view class="field-picker">
+            {{dishTypeOptions[dishTypeIndex].label}}
+            <text>▼</text>
+          </view>
+        </picker>
+        <view class="field-tip" wx:if="{{formData.dishType === 'PACKAGE'}}">
+          套餐基本信息保存后默认为下架，配置完整后才能上架。
+        </view>
+      </view>
+
+      <view class="form-field">
 
         <view class="field-label">
           菜品名称
@@ -403,6 +439,66 @@
           {{formData.detailDescription.length}} / 10000
         </view>
 
+      </view>
+
+      <view class="form-field package-manager" wx:if="{{formData.dishType === 'PACKAGE'}}">
+        <view class="package-header">
+          <view>
+            <view class="field-label package-title">套餐配置</view>
+            <view class="field-tip">每个启用分组必选一项，并至少保留一个启用的 +0元 选项。</view>
+          </view>
+          <button size="mini" class="package-add-button" bindtap="addPackageGroup">新增分组</button>
+        </view>
+
+        <view class="package-empty" wx:if="{{packageGroups.length === 0}}">
+          暂无套餐分组，请先新增“主食”“饮料”等分组。
+        </view>
+
+        <view class="package-group" wx:for="{{packageGroups}}" wx:key="sortOrder" wx:for-item="group" wx:for-index="groupIndex">
+          <view class="package-group-header">
+            <input class="package-group-name" placeholder="分组名称，例如：主食" maxlength="100" value="{{group.name}}" data-group-index="{{groupIndex}}" bindinput="inputPackageGroupName" />
+            <switch checked="{{group.status === 1}}" color="#07c160" data-group-index="{{groupIndex}}" bindchange="togglePackageGroup" />
+          </view>
+
+          <view class="package-required-row">
+            <text>需要选择</text>
+            <input class="package-required-input" type="number" maxlength="2" value="{{group.requiredQuantity}}" data-group-index="{{groupIndex}}" bindinput="inputPackageRequiredQuantity" />
+            <text>份</text>
+            <text class="package-mode-tip">{{group.requiredQuantity > 1 ? '多份加减模式' : '单选勾选模式'}}</text>
+          </view>
+
+          <view class="package-order-actions">
+            <text wx:if="{{groupIndex > 0}}" data-group-index="{{groupIndex}}" data-direction="-1" bindtap="movePackageGroup">上移</text>
+            <text wx:if="{{groupIndex < packageGroups.length - 1}}" data-group-index="{{groupIndex}}" data-direction="1" bindtap="movePackageGroup">下移</text>
+            <text class="package-delete" data-group-index="{{groupIndex}}" bindtap="removePackageGroup">移除分组</text>
+          </view>
+
+          <view class="package-option" wx:for="{{group.options}}" wx:key="sortOrder" wx:for-item="option" wx:for-index="optionIndex">
+            <picker mode="selector" range="{{normalDishOptions}}" range-key="name" value="{{option.dishPickerIndex}}" disabled="{{option.id !== null}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindchange="changePackageOptionDish">
+              <view class="package-option-dish">{{option.dishName || '选择普通菜品'}} ▼</view>
+            </picker>
+
+            <view class="field-tip" wx:if="{{option.id !== null}}">
+              已保存选项不能直接更换菜品；如需更换，请移除后新增。
+            </view>
+
+            <view class="package-option-price-row">
+              <text>加价 ¥</text>
+              <input class="package-price-input" type="digit" value="{{option.additionalPrice}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindinput="inputPackageOptionPrice" />
+              <switch checked="{{option.status === 1}}" color="#07c160" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindchange="togglePackageOption" />
+            </view>
+
+            <view class="package-order-actions">
+              <text wx:if="{{optionIndex > 0}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" data-direction="-1" bindtap="movePackageOption">上移</text>
+              <text wx:if="{{optionIndex < group.options.length - 1}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" data-direction="1" bindtap="movePackageOption">下移</text>
+              <text class="package-delete" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindtap="removePackageOption">移除选项</text>
+            </view>
+          </view>
+
+          <button size="mini" class="package-add-option" data-group-index="{{groupIndex}}" bindtap="addPackageOption">添加菜品选项</button>
+        </view>
+
+        <view class="field-tip">“移除”将在整体保存后逻辑停用旧配置，不会直接物理删除历史记录。</view>
       </view>
 
       <view class="form-field image-manager">
@@ -596,7 +692,7 @@
 
       <button
         class="cancel-form-button"
-        disabled="{{submitting || formLoading || uploadingImages || imageOperation}}"
+        disabled="{{submitting || formLoading || uploadingImages || imageOperation || packageSaving}}"
         bindtap="closeForm"
       >
         取消
@@ -605,8 +701,8 @@
       <button
         class="submit-form-button"
         type="primary"
-        loading="{{submitting || uploadingImages}}"
-        disabled="{{submitting || formLoading || uploadingImages || imageOperation}}"
+        loading="{{submitting || uploadingImages || packageSaving}}"
+        disabled="{{submitting || formLoading || uploadingImages || imageOperation || packageSaving}}"
         bindtap="submitForm"
       >
         {{uploadingImages

@@ -216,3 +216,4 @@
   .finish-button {
     background: #07c160;
   }
+.package-selection { margin-top: 8rpx; color: #888; font-size: 23rpx; line-height: 1.5; }

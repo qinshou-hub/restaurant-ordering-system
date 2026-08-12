@@ -10,7 +10,7 @@
   <view
     class="dish-item"
     wx:for="{{checkoutData.items}}"
-    wx:key="dishId"
+    wx:key="cartKey"
   >
 
     <view class="dish-main">
@@ -21,6 +21,10 @@
       <text class="dish-quantity">
         × {{item.quantity}}
       </text>
+    </view>
+
+    <view class="package-selection" wx:if="{{item.dishType === 'PACKAGE'}}">
+      <view wx:for="{{item.packageSelections}}" wx:key="optionId" wx:for-item="selection">{{selection.groupName}}: {{selection.dishName}}{{selection.quantity > 1 ? ' x' + selection.quantity : ''}}</view>
     </view>
 
     <text class="dish-subtotal">

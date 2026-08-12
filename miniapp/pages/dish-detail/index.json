@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "菜品详情",
-  "enablePullDownRefresh": false
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "package-selector": "/components/package-selector/index"
+  }
 }

@@ -1,5 +1,6 @@
 package com.restaurant.backend.service;
 
+import com.restaurant.backend.common.DishType;
 import com.restaurant.backend.dto.CategoryDTO;
 import com.restaurant.backend.dto.CategoryVO;
 import com.restaurant.backend.dto.MenuCategoryDTO;
@@ -286,6 +287,19 @@ public class CategoryService {
 
                                 item.setImageUrl(
                                         dish.getImageUrl()
+                                );
+
+                                DishType dishType =
+                                        dish.getDishType() == null
+                                                ? DishType.NORMAL
+                                                : dish.getDishType();
+
+                                item.setDishType(
+                                        dishType.name()
+                                );
+
+                                item.setPackageDish(
+                                        dishType == DishType.PACKAGE
                                 );
 
                                 return item;

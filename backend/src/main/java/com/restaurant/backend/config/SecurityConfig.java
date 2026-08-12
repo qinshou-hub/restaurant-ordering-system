@@ -124,7 +124,8 @@ public class SecurityConfig {
                                         HttpMethod.GET,
                                         "/api/dishes",
                                         "/api/dishes/category/**",
-                                        "/api/dishes/*/detail"
+                                        "/api/dishes/*/detail",
+                                        "/api/dishes/*/package-selection"
                                 )
                                 .permitAll()
 
@@ -262,6 +263,7 @@ public class SecurityConfig {
                                         HttpMethod.GET,
                                         "/api/dishes/manage",
                                         "/api/dishes/manage/*",
+                                        "/api/dishes/manage/*/package",
                                         "/api/dishes/*/images"
                                 )
                                 .hasAnyRole(

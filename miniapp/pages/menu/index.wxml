@@ -94,9 +94,8 @@
                                 {{item.quantity}}
                             </view>
 
-                            <view class="quantity-button plus-button" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" catchtap="addDish">
-                                +
-                            </view>
+                            <view class="package-select-button" wx:if="{{item.dishType === 'PACKAGE' && item.quantity <= 0}}" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" catchtap="addDish">选套餐</view>
+                            <view class="quantity-button plus-button" wx:else data-category-index="{{activeIndex}}" data-dish-index="{{index}}" catchtap="addDish">+</view>
 
                         </view>
 
@@ -157,7 +156,7 @@
 
             <scroll-view class="cart-list" scroll-y>
 
-                <view wx:for="{{cartItems}}" wx:key="id" class="cart-item">
+                <view wx:for="{{cartItems}}" wx:key="cartKey" class="cart-item">
 
                     <view class="cart-item-info">
 
@@ -171,6 +170,7 @@
 
                     </view>
 
+                        <view class="cart-item-selection" wx:if="{{item.selectionText}}">{{item.selectionText}}</view>
                     <view class="cart-item-right">
 
                         <view class="cart-subtotal">
@@ -179,7 +179,7 @@
 
                         <view class="cart-item-control">
 
-                            <view class="quantity-button minus-button" data-category-index="{{item.categoryIndex}}" data-dish-index="{{item.dishIndex}}" catchtap="subtractDish">
+                            <view class="quantity-button minus-button" data-cart-key="{{item.cartKey}}" data-delta="-1" catchtap="changeCartItem">
                                 −
                             </view>
 
@@ -187,7 +187,7 @@
                                 {{item.quantity}}
                             </view>
 
-                            <view class="quantity-button plus-button" data-category-index="{{item.categoryIndex}}" data-dish-index="{{item.dishIndex}}" catchtap="addDish">
+                            <view class="quantity-button plus-button" data-cart-key="{{item.cartKey}}" data-delta="1" catchtap="changeCartItem">
                                 +
                             </view>
 
@@ -216,3 +216,5 @@
     </view>
 
 </view>
+
+<package-selector visible="{{packageSelectorVisible}}" dish="{{currentPackage}}" initial-selections="{{initialPackageSelections}}" bind:close="closePackageSelector" bind:confirm="confirmPackageSelection" />

@@ -349,3 +349,5 @@
   font-weight: bold;
   color: #e64340;
 }
+.package-select-button { padding: 12rpx 24rpx; border-radius: 30rpx; background: #07c160; color: #fff; font-size: 25rpx; white-space: nowrap; }
+.cart-item-selection { max-width: 390rpx; margin-top: 6rpx; color: #888; font-size: 22rpx; line-height: 1.4; }

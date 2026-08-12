@@ -54,7 +54,10 @@ Page({
     configError: '',
 
     // 当前餐厅配置
-    restaurantConfig: null
+    restaurantConfig: null,
+    packageSelectorVisible: false,
+    currentPackage: null,
+    initialPackageSelections: []
   },
 
   /**
@@ -652,11 +655,12 @@ Page({
       return;
     }
 
-    this.changeDishQuantity(
-      categoryIndex,
-      dishIndex,
-      1
-    );
+    const dish = this.data.categories[categoryIndex].dishes[dishIndex];
+    if (dish && dish.dishType === 'PACKAGE') {
+      this.openPackageSelector(dish);
+      return;
+    }
+    this.changeDishQuantity(categoryIndex, dishIndex, 1);
   },
 
   /**
@@ -691,11 +695,56 @@ Page({
       return;
     }
 
-    this.changeDishQuantity(
-      categoryIndex,
-      dishIndex,
-      -1
-    );
+    const dish = this.data.categories[categoryIndex].dishes[dishIndex];
+    if (dish && dish.dishType === 'PACKAGE') {
+      cart.subtractLatestPackage(dish.id);
+      this.applyCartState();
+      return;
+    }
+    this.changeDishQuantity(categoryIndex, dishIndex, -1);
+  },
+
+  openPackageSelector: function (dish) {
+    this.setData({
+      currentPackage: dish,
+      initialPackageSelections: cart.getLastPackageSelection(dish.id),
+      packageSelectorVisible: true
+    });
+  },
+
+  closePackageSelector: function () {
+    this.setData({ packageSelectorVisible: false });
+  },
+
+  confirmPackageSelection: function (event) {
+    try {
+      cart.addPackage(this.data.currentPackage, event.detail);
+      this.setData({ packageSelectorVisible: false });
+      this.applyCartState();
+    } catch (error) {
+      wx.showToast({ title: error.message || '加入套餐失败', icon: 'none' });
+    }
+  },
+
+  changeCartItem: function (event) {
+    const cartKey = event.currentTarget.dataset.cartKey;
+    const delta = Number(event.currentTarget.dataset.delta);
+    const item = this.data.cartItems.find(function (candidate) {
+      return candidate.cartKey === cartKey;
+    });
+    if (!item) return;
+    if (item.dishType === 'PACKAGE') {
+      if (delta > 0) {
+        const packageDish = this.data.categories[item.categoryIndex].dishes[item.dishIndex];
+        this.openPackageSelector(packageDish);
+        return;
+      }
+      cart.changePackageItemQuantity(cartKey, delta);
+    } else {
+      const normalDish = this.data.categories[item.categoryIndex].dishes[item.dishIndex];
+      cart.changeQuantity(normalDish, delta);
+    }
+    this.applyCartState();
   },
 
   /**
@@ -788,7 +837,7 @@ Page({
     summary.items.forEach(
       function (item) {
         quantityById[item.id] =
-          item.quantity;
+          (quantityById[item.id] || 0) + item.quantity;
       }
     );
 
@@ -1041,7 +1090,10 @@ Page({
           name: item.name,
           price: item.price,
           quantity: item.quantity,
-          subtotal: item.subtotal
+          subtotal: item.subtotal,
+          cartKey: item.cartKey,
+          dishType: item.dishType,
+          packageSelections: item.packageSelections
         };
       }
     );

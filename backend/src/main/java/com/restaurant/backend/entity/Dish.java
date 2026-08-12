@@ -1,6 +1,7 @@
 package com.restaurant.backend.entity;
 
 
+import com.restaurant.backend.common.DishType;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -37,6 +38,15 @@ public class Dish {
 
 
     private Integer status;
+
+
+    @Enumerated(EnumType.STRING)
+    @Column(
+            name = "dish_type",
+            nullable = false,
+            length = 20
+    )
+    private DishType dishType = DishType.NORMAL;
 
 
     @ManyToOne

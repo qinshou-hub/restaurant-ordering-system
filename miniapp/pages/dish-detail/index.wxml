@@ -69,9 +69,8 @@
             {{quantity}}
           </view>
 
-          <view class="quantity-button add-button" bindtap="addToCart">
-            +
-          </view>
+          <view class="package-select-button" wx:if="{{dish.dishType === 'PACKAGE' && quantity <= 0}}" bindtap="addToCart">选套餐</view>
+          <view class="quantity-button add-button" wx:else bindtap="addToCart">+</view>
         </view>
       </view>
     </view>
@@ -105,3 +104,5 @@
   </block>
 
 </view>
+
+<package-selector visible="{{packageSelectorVisible}}" dish="{{dish}}" initial-selections="{{initialPackageSelections}}" bind:close="closePackageSelector" bind:confirm="confirmPackageSelection" />

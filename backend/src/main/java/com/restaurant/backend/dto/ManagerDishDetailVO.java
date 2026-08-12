@@ -7,6 +7,10 @@ import java.util.List;
 @Data
 public class ManagerDishDetailVO {
 
+    private String dishType;
+
+    private Boolean packageDish;
+
     private Long id;
 
     private String name;

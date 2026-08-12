@@ -116,6 +116,10 @@
           </text>
         </view>
 
+        <view class="package-selection" wx:if="{{dish.dishType === 'PACKAGE'}}">
+          <view wx:for="{{dish.packageSelections}}" wx:key="selectedDishId" wx:for-item="selection">{{selection.groupName}}: {{selection.selectedDishName}}{{selection.quantity > 1 ? ' x' + selection.quantity : ''}}</view>
+        </view>
+
         <text class="dish-price">
           ¥{{dish.subtotalText}}
         </text>

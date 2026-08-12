@@ -5,6 +5,9 @@ import lombok.Data;
 @Data
 public class DishDTO {
 
+    /** NORMAL 普通菜品；PACKAGE 套餐。旧请求不传时保持普通菜品。 */
+    private String dishType;
+
     /**
      * 菜品名称。
      */

@@ -559,7 +559,17 @@ Page({
             quantity:
               Number(
                 item.quantity
-              )
+              ),
+            packageSelections:
+              item.dishType === 'PACKAGE'
+                ? (item.packageSelections || []).map(function (selection) {
+                  return {
+                    groupId: Number(selection.groupId),
+                    optionId: Number(selection.optionId),
+                    quantity: Math.max(1, Math.floor(Number(selection.quantity) || 1))
+                  };
+                })
+                : []
           };
         }
       );

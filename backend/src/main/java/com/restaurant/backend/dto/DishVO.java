@@ -5,6 +5,10 @@ import lombok.Data;
 @Data
 public class DishVO {
 
+    private String dishType;
+
+    private Boolean packageDish;
+
     private Long id;
 
     private String name;

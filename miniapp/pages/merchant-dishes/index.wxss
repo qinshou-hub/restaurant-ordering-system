@@ -108,14 +108,82 @@
   }
   
   .dish-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18rpx;
     padding-bottom: 30rpx;
   }
   
   .dish-card {
-    padding: 28rpx;
-    margin-bottom: 22rpx;
-    border-radius: 20rpx;
+    min-width: 0;
+    padding: 16rpx;
+    margin-bottom: 0;
+    border-radius: 16rpx;
     background: #ffffff;
+  }
+
+  .compact-cover-box {
+    position: relative;
+    width: 100%;
+    height: 210rpx;
+    overflow: hidden;
+    border-radius: 12rpx;
+    background: #f2f3f5;
+  }
+
+  .compact-cover-image,
+  .compact-cover-placeholder {
+    width: 100%;
+    height: 100%;
+  }
+
+  .compact-cover-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #aaaaaa;
+    font-size: 23rpx;
+  }
+
+  .compact-status {
+    position: absolute;
+    top: 10rpx;
+    right: 10rpx;
+    padding: 6rpx 13rpx;
+    border-radius: 20rpx;
+    font-size: 21rpx;
+  }
+
+  .compact-name {
+    margin-top: 14rpx;
+    overflow: hidden;
+    font-size: 28rpx;
+    font-weight: bold;
+    color: #222222;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .compact-price {
+    margin-top: 6rpx;
+    color: #e64340;
+    font-size: 27rpx;
+    font-weight: bold;
+  }
+
+  .compact-category {
+    margin-top: 8rpx;
+    overflow: hidden;
+    color: #777777;
+    font-size: 23rpx;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dish-card > .dish-header,
+  .dish-card > .dish-meta,
+  .dish-card > .visibility-warning {
+    display: none;
   }
   
   .dish-header {
@@ -176,6 +244,15 @@
   .visible-text {
     color: #07a84f;
   }
+
+  .dish-type-text {
+    color: #555555;
+  }
+
+  .package-type-text {
+    font-weight: bold;
+    color: #1677ff;
+  }
   
   .hidden-text,
   .category-warning {
@@ -222,16 +299,21 @@
   }
   
   .action-bar {
-    display: flex;
-    justify-content: flex-end;
-    padding-top: 24rpx;
-    margin-top: 24rpx;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10rpx;
+    padding-top: 14rpx;
+    margin-top: 14rpx;
     border-top: 1rpx solid #eeeeee;
   }
   
   .action-button {
-    margin: 0 0 0 16rpx;
+    width: 100%;
+    min-width: 0;
+    padding: 0 8rpx;
+    margin: 0;
     border-radius: 28rpx;
+    font-size: 23rpx;
   }
   
   .edit-button {
@@ -351,6 +433,137 @@
 
   .image-manager {
     padding-top: 4rpx;
+  }
+
+  .package-manager {
+    padding: 22rpx;
+    border: 2rpx solid #d9e8ff;
+    border-radius: 16rpx;
+    background: #f7fbff;
+  }
+
+  .package-header,
+  .package-group-header,
+  .package-option-price-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
+  }
+
+  .package-header > view {
+    flex: 1;
+  }
+
+  .package-title {
+    margin-bottom: 6rpx;
+    font-weight: bold;
+  }
+
+  .package-add-button,
+  .package-add-option {
+    margin: 0;
+    color: #1677ff;
+  }
+
+  .package-empty {
+    padding: 28rpx 12rpx;
+    text-align: center;
+    font-size: 24rpx;
+    color: #999999;
+  }
+
+  .package-group {
+    padding: 20rpx;
+    margin-top: 20rpx;
+    border: 1rpx solid #d9dfe8;
+    border-radius: 14rpx;
+    background: #ffffff;
+  }
+
+  .package-group-name {
+    flex: 1;
+    height: 72rpx;
+    padding: 0 16rpx;
+    border: 1rpx solid #dddddd;
+    border-radius: 10rpx;
+    background: #fafafa;
+    font-size: 26rpx;
+  }
+
+  .package-order-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12rpx;
+    gap: 24rpx;
+    font-size: 23rpx;
+    color: #1677ff;
+  }
+
+  .package-required-row {
+    display: flex;
+    align-items: center;
+    margin-top: 16rpx;
+    gap: 10rpx;
+    color: #555555;
+    font-size: 24rpx;
+  }
+
+  .package-required-input {
+    width: 84rpx;
+    height: 60rpx;
+    box-sizing: border-box;
+    border: 1rpx solid #dddddd;
+    border-radius: 10rpx;
+    background: #ffffff;
+    text-align: center;
+  }
+
+  .package-mode-tip {
+    margin-left: auto;
+    color: #888888;
+    font-size: 22rpx;
+  }
+
+  .package-delete {
+    color: #e64340;
+  }
+
+  .package-option {
+    padding: 16rpx;
+    margin-top: 16rpx;
+    border-radius: 12rpx;
+    background: #f6f7f9;
+  }
+
+  .package-option-dish {
+    min-height: 70rpx;
+    box-sizing: border-box;
+    padding: 18rpx 16rpx;
+    border: 1rpx solid #dddddd;
+    border-radius: 10rpx;
+    background: #ffffff;
+    font-size: 25rpx;
+    color: #333333;
+  }
+
+  .package-option-price-row {
+    margin-top: 14rpx;
+    font-size: 24rpx;
+    color: #555555;
+  }
+
+  .package-price-input {
+    flex: 1;
+    height: 68rpx;
+    padding: 0 14rpx;
+    border: 1rpx solid #dddddd;
+    border-radius: 10rpx;
+    background: #ffffff;
+  }
+
+  .package-add-option {
+    margin-top: 18rpx;
   }
 
   .image-manager-header {

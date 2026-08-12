@@ -3,19 +3,26 @@ package com.restaurant.backend.service;
 
 import com.restaurant.backend.dto.OrderDTO;
 import com.restaurant.backend.dto.OrderItemDTO;
+import com.restaurant.backend.dto.OrderItemOptionDTO;
 import com.restaurant.backend.dto.OrderVO;
 import com.restaurant.backend.dto.OrderStatisticsVO;
 import com.restaurant.backend.entity.Dish;
 import com.restaurant.backend.entity.OrderItem;
+import com.restaurant.backend.entity.OrderItemOption;
+import com.restaurant.backend.entity.DishPackageGroup;
+import com.restaurant.backend.entity.DishPackageOption;
 import com.restaurant.backend.entity.Orders;
 import com.restaurant.backend.entity.User;
 import com.restaurant.backend.entity.RestaurantTable;
 import com.restaurant.backend.repository.DishRepository;
+import com.restaurant.backend.repository.DishPackageGroupRepository;
+import com.restaurant.backend.repository.DishPackageOptionRepository;
 import com.restaurant.backend.repository.OrdersRepository;
 import com.restaurant.backend.repository.UserRepository;
 import com.restaurant.backend.repository.RestaurantTableRepository;
 import com.restaurant.backend.common.OrderStatus;
 import com.restaurant.backend.common.OrderType;
+import com.restaurant.backend.common.DishType;
 import com.restaurant.backend.exception.BusinessException;
 
 
@@ -29,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.math.BigDecimal;
 
 
 @Service
@@ -38,6 +46,10 @@ public class OrderService {
     private final OrdersRepository ordersRepository;
 
     private final DishRepository dishRepository;
+
+    private final DishPackageGroupRepository packageGroupRepository;
+
+    private final DishPackageOptionRepository packageOptionRepository;
 
     //商家配置（使用桌号模式/订单号模式）
     private final RestaurantConfigService restaurantConfigService;
@@ -54,6 +66,8 @@ public class OrderService {
     public OrderService(
             OrdersRepository orderRepository,
             DishRepository dishRepository,
+            DishPackageGroupRepository packageGroupRepository,
+            DishPackageOptionRepository packageOptionRepository,
             RestaurantConfigService restaurantConfigService,
             UserRepository userRepository,
             RestaurantTableRepository restaurantTableRepository
@@ -62,6 +76,10 @@ public class OrderService {
         this.ordersRepository = orderRepository;
 
         this.dishRepository = dishRepository;
+
+        this.packageGroupRepository = packageGroupRepository;
+
+        this.packageOptionRepository = packageOptionRepository;
 
         this.restaurantConfigService = restaurantConfigService;
 
@@ -180,6 +198,7 @@ public class OrderService {
                         .map(
                                 OrderItemDTO::getDishId
                         )
+                        .distinct()
                         .toList();
 
         /*
@@ -252,9 +271,25 @@ public class OrderService {
             );
 
 
-            item.setPrice(
-                    dish.getPrice()
-            );
+            BigDecimal unitPrice = BigDecimal.valueOf(dish.getPrice());
+
+            if (dish.getDishType() == DishType.PACKAGE) {
+                List<OrderItemOption> snapshots =
+                        buildPackageSnapshots(itemDTO, dish, item);
+                item.setPackageSelections(snapshots);
+                for (OrderItemOption snapshot : snapshots) {
+                    unitPrice = unitPrice.add(
+                            snapshot.getAdditionalPrice().multiply(
+                                    BigDecimal.valueOf(snapshot.getQuantity())
+                            )
+                    );
+                }
+            } else if (itemDTO.getPackageSelections() != null
+                    && !itemDTO.getPackageSelections().isEmpty()) {
+                throw new BusinessException("普通菜品不能提交套餐选项");
+            }
+
+            item.setPrice(unitPrice.doubleValue());
 
 
             item.setQuantity(
@@ -264,7 +299,7 @@ public class OrderService {
 
 
             total +=
-                    dish.getPrice()
+                    unitPrice.doubleValue()
                             *
                             itemDTO.getQuantity();
 
@@ -313,9 +348,6 @@ public class OrderService {
 
         }
 
-        Set<Long> dishIds =
-                new HashSet<>();
-
         for (OrderItemDTO item : items) {
 
             if (
@@ -341,18 +373,100 @@ public class OrderService {
 
             }
 
-            if (!dishIds.add(item.getDishId())) {
+            if (item.getPackageSelections() != null) {
+                for (OrderItemOptionDTO selection : item.getPackageSelections()) {
+                    if (selection == null || selection.getGroupId() == null
+                            || selection.getOptionId() == null) {
+                        throw new BusinessException("套餐选项参数无效");
+                    }
+                    Integer selectionQuantity = selection.getQuantity();
+                    if (selectionQuantity != null
+                            && (selectionQuantity <= 0 || selectionQuantity > 10)) {
+                        throw new BusinessException("套餐选项数量必须在1至10之间");
+                    }
+                }
+            }
+
+            /* Duplicate dish IDs are allowed for different package combinations.
 
                 throw new BusinessException(
                         "订单中存在重复菜品"
                 );
 
-            }
+            } */
 
         }
 
         return items;
 
+    }
+
+    private List<OrderItemOption> buildPackageSnapshots(
+            OrderItemDTO itemDTO,
+            Dish packageDish,
+            OrderItem orderItem
+    ) {
+        List<DishPackageGroup> groups = packageGroupRepository
+                .findByPackageDish_IdAndStatusOrderBySortOrderAscIdAsc(
+                        packageDish.getId(), 1);
+        List<OrderItemOptionDTO> requested = itemDTO.getPackageSelections();
+        if (groups.isEmpty() || requested == null || requested.isEmpty()) {
+            throw new BusinessException("套餐选择不完整，请重新选择");
+        }
+        List<Long> groupIds = groups.stream().map(DishPackageGroup::getId).toList();
+        Map<Long, Integer> requiredQuantityByGroup = new HashMap<>();
+        for (DishPackageGroup group : groups) {
+            requiredQuantityByGroup.put(group.getId(), group.getRequiredQuantity());
+        }
+        Map<Long, DishPackageOption> availableById = new HashMap<>();
+        for (DishPackageOption option : packageOptionRepository.findAvailableByGroupIds(groupIds)) {
+            availableById.put(option.getId(), option);
+        }
+        Set<Long> selectedOptionIds = new HashSet<>();
+        Map<Long, Integer> selectedQuantityByGroup = new HashMap<>();
+        List<OrderItemOption> snapshots = new ArrayList<>();
+        for (OrderItemOptionDTO selection : requested) {
+            DishPackageOption option = availableById.get(selection.getOptionId());
+            if (option == null || !option.getGroup().getId().equals(selection.getGroupId())
+                    || !selectedOptionIds.add(selection.getOptionId())) {
+                throw new BusinessException("套餐选项已变更，请刷新后重新选择");
+            }
+            int selectionQuantity = selection.getQuantity() == null
+                    ? 1
+                    : selection.getQuantity();
+            if (selectionQuantity <= 0 || selectionQuantity > 10) {
+                throw new BusinessException("套餐选项数量必须在1至10之间");
+            }
+            int selectedGroupQuantity = selectedQuantityByGroup.merge(
+                    selection.getGroupId(), selectionQuantity, Integer::sum);
+            Integer requiredGroupQuantity = requiredQuantityByGroup.get(selection.getGroupId());
+            if (requiredGroupQuantity == null || selectedGroupQuantity > requiredGroupQuantity) {
+                throw new BusinessException("套餐选择数量不正确，请重新选择");
+            }
+            OrderItemOption snapshot = new OrderItemOption();
+            snapshot.setOrderItem(orderItem);
+            snapshot.setPackageGroupId(option.getGroup().getId());
+            snapshot.setSelectedDishId(option.getOptionDish().getId());
+            snapshot.setGroupName(option.getGroup().getName());
+            snapshot.setSelectedDishName(option.getOptionDish().getName());
+            snapshot.setAdditionalPrice(option.getAdditionalPrice());
+            snapshot.setQuantity(selectionQuantity);
+            snapshot.setSortOrder(option.getGroup().getSortOrder());
+            snapshots.add(snapshot);
+        }
+        for (DishPackageGroup group : groups) {
+            if (!group.getRequiredQuantity().equals(
+                    selectedQuantityByGroup.getOrDefault(group.getId(), 0))) {
+                throw new BusinessException("套餐选择不完整，请重新选择");
+            }
+        }
+        snapshots.sort((left, right) -> {
+            int groupOrder = Integer.compare(left.getSortOrder(), right.getSortOrder());
+            return groupOrder != 0
+                    ? groupOrder
+                    : Long.compare(left.getSelectedDishId(), right.getSelectedDishId());
+        });
+        return snapshots;
     }
 
 
@@ -935,6 +1049,26 @@ public class OrderService {
                             dto.setQuantity(
                                     item.getQuantity()
                             );
+
+                            List<OrderItemOptionDTO> optionDTOs =
+                                    item.getPackageSelections() == null
+                                            ? List.of()
+                                            : item.getPackageSelections().stream()
+                                            .sorted((left, right) -> Integer.compare(
+                                                    left.getSortOrder(), right.getSortOrder()))
+                                            .map(option -> {
+                                                OrderItemOptionDTO optionDTO = new OrderItemOptionDTO();
+                                                optionDTO.setGroupId(option.getPackageGroupId());
+                                                optionDTO.setSelectedDishId(option.getSelectedDishId());
+                                                optionDTO.setGroupName(option.getGroupName());
+                                                optionDTO.setSelectedDishName(option.getSelectedDishName());
+                                                optionDTO.setAdditionalPrice(option.getAdditionalPrice().doubleValue());
+                                                optionDTO.setQuantity(option.getQuantity());
+                                                optionDTO.setSortOrder(option.getSortOrder());
+                                                return optionDTO;
+                                            }).toList();
+                            dto.setDishType(optionDTOs.isEmpty() ? "NORMAL" : "PACKAGE");
+                            dto.setPackageSelections(optionDTOs);
 
                             return dto;
 

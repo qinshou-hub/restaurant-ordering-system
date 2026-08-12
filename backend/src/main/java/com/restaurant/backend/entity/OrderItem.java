@@ -4,6 +4,7 @@ package com.restaurant.backend.entity;
 import jakarta.persistence.*;
 import lombok.Data;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.util.List;
 
 @Data
 @Entity
@@ -39,6 +40,9 @@ public class OrderItem {
 
     //数量
     private Integer quantity;
+
+    @OneToMany(mappedBy = "orderItem", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<OrderItemOption> packageSelections;
 
 
 }

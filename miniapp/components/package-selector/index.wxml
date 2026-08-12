@@ -1,0 +1,50 @@
+<view class="selector-mask" wx:if="{{visible}}" bindtap="close">
+  <view class="selector-panel" catchtap="stopPropagation">
+    <view class="selector-header">
+      <view>
+        <view class="selector-title">{{dish.name || text.selectPackage}}</view>
+        <view class="selector-tip">{{text.selectTip}}</view>
+      </view>
+      <view class="selector-close" bindtap="close">x</view>
+    </view>
+    <view class="selector-state" wx:if="{{loading}}">{{text.loading}}</view>
+    <view class="selector-state selector-error" wx:elif="{{errorMessage}}">
+      <text>{{errorMessage}}</text>
+      <button size="mini" bindtap="retry">{{text.retry}}</button>
+    </view>
+    <scroll-view class="selector-content" scroll-y wx:else>
+      <view class="package-group" wx:for="{{groups}}" wx:key="id" wx:for-index="groupIndex">
+        <view class="group-title-row">
+          <view class="group-name">{{item.name}}</view>
+          <view class="group-progress" wx:if="{{item.requiredQuantity > 1}}">{{text.selectedCount}} {{item.selectedTotal}}/{{item.requiredQuantity}}</view>
+        </view>
+        <view class="option-grid">
+          <view class="option {{option.selectedQuantity > 0 ? 'option-selected' : ''}}" wx:for="{{item.options}}" wx:for-item="option" wx:key="id" wx:for-index="optionIndex" data-group-index="{{groupIndex}}" data-option-id="{{option.id}}" bindtap="selectOption">
+            <image class="option-image" wx:if="{{option.displayImageUrl}}" src="{{option.displayImageUrl}}" mode="aspectFill" />
+            <view class="option-image option-placeholder" wx:else>{{text.noImage}}</view>
+            <view class="option-name">{{option.dishName}}</view>
+            <view class="option-bottom">
+              <view class="option-price">+{{option.additionalPrice || 0}}{{text.yuan}}</view>
+              <view class="option-radio" wx:if="{{item.requiredQuantity === 1}}">{{option.selectedQuantity > 0 ? text.selected : ''}}</view>
+              <view class="option-stepper" wx:else catchtap="stopPropagation">
+                <view class="step-button {{option.selectedQuantity <= 0 ? 'step-disabled' : ''}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" data-delta="-1" catchtap="changeOptionQuantity">-</view>
+                <view class="step-quantity">{{option.selectedQuantity}}</view>
+                <view class="step-button {{item.selectedTotal >= item.requiredQuantity ? 'step-disabled' : ''}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" data-delta="1" catchtap="changeOptionQuantity">+</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view class="content-spacer"></view>
+    </scroll-view>
+    <view class="selector-footer" wx:if="{{!loading && !errorMessage}}">
+      <view class="selected-strip">
+        <image wx:for="{{selectedImages}}" wx:key="key" class="selected-image" src="{{item.displayImageUrl}}" mode="aspectFill" />
+      </view>
+      <view class="footer-row">
+        <view class="package-price">{{text.currency}}{{totalPrice}}</view>
+        <button class="confirm-button" bindtap="confirmSelection">{{text.confirm}}</button>
+      </view>
+    </view>
+  </view>
+</view>

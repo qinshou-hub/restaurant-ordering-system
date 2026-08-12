@@ -68,6 +68,7 @@ Page({
     formTitle: '新增菜品',
 
     formData: {
+      dishType: 'NORMAL',
       name: '',
       price: '',
       categoryId: null,
@@ -75,6 +76,15 @@ Page({
       detailDescription: '',
       imageUrl: ''
     },
+
+    dishTypeOptions: [
+      { value: 'NORMAL', label: '普通菜品' },
+      { value: 'PACKAGE', label: '套餐' }
+    ],
+    dishTypeIndex: 0,
+    normalDishOptions: [],
+    packageGroups: [],
+    packageSaving: false,
 
     // 表单中的已上传图片
     formImages: [],
@@ -399,6 +409,13 @@ Page({
         allDishes:
           normalizedDishes,
 
+        normalDishOptions:
+          normalizedDishes.filter(
+            function (dish) {
+              return dish.dishType !== 'PACKAGE';
+            }
+          ),
+
         categories:
           normalizedCategories,
 
@@ -596,6 +613,7 @@ Page({
         defaultIndex,
 
       formData: {
+        dishType: 'NORMAL',
         name: '',
         price: '',
         categoryId:
@@ -604,6 +622,10 @@ Page({
         detailDescription: '',
         imageUrl: ''
       },
+
+      dishTypeIndex: 0,
+      packageGroups: [],
+      packageSaving: false,
 
       formImages: [],
       legacyCoverDisplayUrl: '',
@@ -666,6 +688,8 @@ Page({
       uploadingImages: false,
       imageOperation: '',
       formData: {
+        dishType:
+          summaryDish.dishType || 'NORMAL',
         name:
           summaryDish.name || '',
 
@@ -687,14 +711,26 @@ Page({
 
         imageUrl:
           summaryDish.imageUrl || ''
-      }
+      },
+      dishTypeIndex:
+        summaryDish.dishType === 'PACKAGE'
+          ? 1
+          : 0,
+      packageGroups: [],
+      packageSaving: false
     });
 
     const that = this;
 
-    dishApi
-      .getManageDishDetail(dishId)
-      .then(function (dish) {
+    Promise.all([
+      dishApi.getManageDishDetail(dishId),
+      summaryDish.dishType === 'PACKAGE'
+        ? dishApi.getManagePackageConfig(dishId)
+        : Promise.resolve({ groups: [] })
+    ])
+      .then(function (results) {
+        const dish = results[0];
+        const packageConfig = results[1] || {};
         let categoryIndex =
           that.data.categories.findIndex(
             function (category) {
@@ -716,6 +752,8 @@ Page({
           formCategoryIndex:
             categoryIndex,
           formData: {
+            dishType:
+              dish.dishType || 'NORMAL',
             name: dish.name || '',
             price: String(
               dish.price !== null &&
@@ -732,6 +770,15 @@ Page({
             imageUrl:
               dish.imageUrl || ''
           },
+          dishTypeIndex:
+            dish.dishType === 'PACKAGE'
+              ? 1
+              : 0,
+          packageGroups:
+            normalizePackageGroups(
+              packageConfig.groups,
+              that.data.normalDishOptions
+            ),
           formImages:
             normalizeImages(
               dish.images
@@ -768,7 +815,8 @@ Page({
       this.data.submitting ||
       this.data.formLoading ||
       this.data.uploadingImages ||
-      this.data.imageOperation
+      this.data.imageOperation ||
+      this.data.packageSaving
     ) {
       return;
     }
@@ -813,13 +861,17 @@ Page({
       pendingImages: [],
 
       formData: {
+        dishType: 'NORMAL',
         name: '',
         price: '',
         categoryId: null,
         description: '',
         detailDescription: '',
         imageUrl: ''
-      }
+      },
+      dishTypeIndex: 0,
+      packageGroups: [],
+      packageSaving: false
     });
   },
 
@@ -851,6 +903,191 @@ Page({
       'formData.description':
         event.detail.value
     });
+  },
+
+  changeDishType: function (event) {
+    const index = Number(event.detail.value);
+    const option = this.data.dishTypeOptions[index];
+
+    if (!option) {
+      return;
+    }
+
+    this.setData({
+      dishTypeIndex: index,
+      'formData.dishType': option.value
+    });
+  },
+
+  addPackageGroup: function () {
+    if (this.data.packageGroups.length >= 10) {
+      wx.showToast({ title: '套餐最多10个分组', icon: 'none' });
+      return;
+    }
+
+    const groups = this.data.packageGroups.slice();
+    groups.push({
+      id: null,
+      name: '',
+      status: 1,
+      sortOrder: groups.length,
+      requiredQuantity: 1,
+      options: []
+    });
+    this.setData({ packageGroups: groups });
+  },
+
+  inputPackageGroupName: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    this.setData({
+      ['packageGroups[' + groupIndex + '].name']:
+        event.detail.value
+    });
+  },
+
+  inputPackageRequiredQuantity: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    this.setData({
+      ['packageGroups[' + groupIndex + '].requiredQuantity']:
+        event.detail.value
+    });
+  },
+
+  togglePackageGroup: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    this.setData({
+      ['packageGroups[' + groupIndex + '].status']:
+        event.detail.value ? 1 : 0
+    });
+  },
+
+  removePackageGroup: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    const groups = this.data.packageGroups.slice();
+    groups.splice(groupIndex, 1);
+    renumberPackageGroups(groups);
+    this.setData({ packageGroups: groups });
+  },
+
+  movePackageGroup: function (event) {
+    const index = Number(event.currentTarget.dataset.groupIndex);
+    const direction = Number(event.currentTarget.dataset.direction);
+    const target = index + direction;
+    const groups = this.data.packageGroups.slice();
+    if (target < 0 || target >= groups.length) {
+      return;
+    }
+    const current = groups[index];
+    groups[index] = groups[target];
+    groups[target] = current;
+    renumberPackageGroups(groups);
+    this.setData({ packageGroups: groups });
+  },
+
+  addPackageOption: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    const groups = this.data.packageGroups.slice();
+    const group = groups[groupIndex];
+    const candidates = this.data.normalDishOptions;
+
+    if (!group || candidates.length <= 0) {
+      wx.showToast({ title: '暂无普通菜品可作为选项', icon: 'none' });
+      return;
+    }
+    if (group.options.length >= 30) {
+      wx.showToast({ title: '每组最多30个选项', icon: 'none' });
+      return;
+    }
+
+    const used = {};
+    group.options.forEach(function (option) {
+      used[Number(option.dishId)] = true;
+    });
+    const candidateIndex = candidates.findIndex(
+      function (dish) {
+        return !used[Number(dish.id)];
+      }
+    );
+    if (candidateIndex < 0) {
+      wx.showToast({ title: '可选普通菜品已全部加入', icon: 'none' });
+      return;
+    }
+
+    const candidate = candidates[candidateIndex];
+    group.options.push({
+      id: null,
+      dishId: candidate.id,
+      dishName: candidate.name,
+      dishPickerIndex: candidateIndex,
+      additionalPrice: '0.00',
+      status: 1,
+      sortOrder: group.options.length
+    });
+    this.setData({ packageGroups: groups });
+  },
+
+  changePackageOptionDish: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    const optionIndex = Number(event.currentTarget.dataset.optionIndex);
+    const dishIndex = Number(event.detail.value);
+    const candidate = this.data.normalDishOptions[dishIndex];
+
+    if (!candidate) {
+      return;
+    }
+
+    this.setData({
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishId']:
+        candidate.id,
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishName']:
+        candidate.name,
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishPickerIndex']:
+        dishIndex
+    });
+  },
+
+  inputPackageOptionPrice: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    const optionIndex = Number(event.currentTarget.dataset.optionIndex);
+    this.setData({
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].additionalPrice']:
+        event.detail.value
+    });
+  },
+
+  togglePackageOption: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    const optionIndex = Number(event.currentTarget.dataset.optionIndex);
+    this.setData({
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].status']:
+        event.detail.value ? 1 : 0
+    });
+  },
+
+  removePackageOption: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    const optionIndex = Number(event.currentTarget.dataset.optionIndex);
+    const groups = this.data.packageGroups.slice();
+    groups[groupIndex].options.splice(optionIndex, 1);
+    renumberPackageOptions(groups[groupIndex].options);
+    this.setData({ packageGroups: groups });
+  },
+
+  movePackageOption: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    const index = Number(event.currentTarget.dataset.optionIndex);
+    const direction = Number(event.currentTarget.dataset.direction);
+    const groups = this.data.packageGroups.slice();
+    const options = groups[groupIndex].options;
+    const target = index + direction;
+    if (target < 0 || target >= options.length) {
+      return;
+    }
+    const current = options[index];
+    options[index] = options[target];
+    options[target] = current;
+    renumberPackageOptions(options);
+    this.setData({ packageGroups: groups });
   },
 
   inputDetailDescription: function (
@@ -901,7 +1138,8 @@ Page({
       that.data.submitting ||
       that.data.formLoading ||
       that.data.uploadingImages ||
-      that.data.imageOperation
+      that.data.imageOperation ||
+      that.data.packageSaving
     ) {
       return;
     }
@@ -1016,6 +1254,8 @@ Page({
     }
 
     const requestData = {
+      dishType:
+        that.data.formData.dishType || 'NORMAL',
       name: name,
       price: price,
       categoryId:
@@ -1027,6 +1267,24 @@ Page({
       imageUrl:
         imageUrl
     };
+
+    let packageRequest = null;
+
+    if (requestData.dishType === 'PACKAGE') {
+      try {
+        packageRequest =
+          buildPackageRequest(
+            that.data.packageGroups
+          );
+      } catch (error) {
+        wx.showToast({
+          title: error.message,
+          icon: 'none',
+          duration: 3000
+        });
+        return;
+      }
+    }
 
     const editingId =
       that.data.editingId;
@@ -1082,6 +1340,36 @@ Page({
             false
           )
           .then(function (summary) {
+            if (
+              packageRequest &&
+              summary.failCount <= 0
+            ) {
+              that.setData({
+                packageSaving: true
+              });
+
+              return dishApi
+                .saveManagePackageConfig(
+                  savedDishId,
+                  packageRequest
+                )
+                .then(function (packageConfig) {
+                  that.setData({
+                    packageSaving: false,
+                    packageGroups:
+                      normalizePackageGroups(
+                        packageConfig.groups,
+                        that.data.normalDishOptions
+                      )
+                  });
+
+                  return {
+                    dish: dish,
+                    summary: summary
+                  };
+                });
+            }
+
             return {
               dish: dish,
               summary: summary
@@ -1093,7 +1381,8 @@ Page({
           result.summary;
 
         that.setData({
-          submitting: false
+          submitting: false,
+          packageSaving: false
         });
 
         if (summary.failCount > 0) {
@@ -1128,7 +1417,8 @@ Page({
         );
 
         that.setData({
-          submitting: false
+          submitting: false,
+          packageSaving: false
         });
 
         wx.showToast({
@@ -1953,4 +2243,149 @@ function normalizeImages(images) {
       );
     }
   );
+}
+
+function normalizePackageGroups(groups, normalDishes) {
+  const source = Array.isArray(groups)
+    ? groups
+    : [];
+  const candidates = Array.isArray(normalDishes)
+    ? normalDishes
+    : [];
+
+  return source.map(function (group, groupIndex) {
+    const options = Array.isArray(group.options)
+      ? group.options
+      : [];
+
+    return {
+      id: group.id || null,
+      name: group.name || '',
+      status: Number(group.status) === 0 ? 0 : 1,
+      sortOrder: groupIndex,
+      requiredQuantity: String(
+        group.requiredQuantity === null || group.requiredQuantity === undefined
+          ? 1
+          : group.requiredQuantity
+      ),
+      options: options.map(function (option, optionIndex) {
+        let dishPickerIndex = candidates.findIndex(
+          function (dish) {
+            return Number(dish.id) === Number(option.dishId);
+          }
+        );
+        if (dishPickerIndex < 0) {
+          dishPickerIndex = 0;
+        }
+        return {
+          id: option.id || null,
+          dishId: Number(option.dishId),
+          dishName: option.dishName || '',
+          dishPickerIndex: dishPickerIndex,
+          additionalPrice:
+            Number(option.additionalPrice || 0).toFixed(2),
+          status: Number(option.status) === 0 ? 0 : 1,
+          sortOrder: optionIndex
+        };
+      })
+    };
+  });
+}
+
+function renumberPackageGroups(groups) {
+  groups.forEach(function (group, index) {
+    group.sortOrder = index;
+    renumberPackageOptions(group.options);
+  });
+}
+
+function renumberPackageOptions(options) {
+  options.forEach(function (option, index) {
+    option.sortOrder = index;
+  });
+}
+
+function buildPackageRequest(groups) {
+  if (!Array.isArray(groups) || groups.length <= 0) {
+    throw new Error('套餐至少需要一个分组');
+  }
+
+  const result = groups.map(function (group, groupIndex) {
+    const name = String(group.name || '').trim();
+    const options = Array.isArray(group.options)
+      ? group.options
+      : [];
+
+    if (!name) {
+      throw new Error('第' + (groupIndex + 1) + '个分组名称不能为空');
+    }
+    if (options.length <= 0) {
+      throw new Error('分组“' + name + '”至少需要一个选项');
+    }
+
+    const requiredQuantityText = String(
+      group.requiredQuantity === null || group.requiredQuantity === undefined
+        ? 1
+        : group.requiredQuantity
+    ).trim();
+    const requiredQuantity = Number(requiredQuantityText);
+    if (!/^\d+$/.test(requiredQuantityText) ||
+        requiredQuantity < 1 || requiredQuantity > 10) {
+      throw new Error('分组“' + name + '”需要选择的份数必须是1至10的整数');
+    }
+
+    const usedDishIds = {};
+    let hasEnabledOption = false;
+    let hasZeroPrice = false;
+    const normalizedOptions = options.map(
+      function (option, optionIndex) {
+        const dishId = Number(option.dishId);
+        const priceText = String(option.additionalPrice).trim();
+        const additionalPrice = Number(priceText);
+        const enabled = Number(option.status) === 0 ? 0 : 1;
+
+        if (isNaN(dishId) || dishId <= 0) {
+          throw new Error('分组“' + name + '”存在无效菜品');
+        }
+        if (usedDishIds[dishId]) {
+          throw new Error('分组“' + name + '”不能重复选择同一菜品');
+        }
+        usedDishIds[dishId] = true;
+        if (!/^\d+(\.\d{1,2})?$/.test(priceText)
+            || isNaN(additionalPrice)) {
+          throw new Error('选项加价必须是非负两位小数');
+        }
+        if (enabled === 1) {
+          hasEnabledOption = true;
+          if (additionalPrice === 0) {
+            hasZeroPrice = true;
+          }
+        }
+
+        return {
+          id: option.id || null,
+          dishId: dishId,
+          additionalPrice: additionalPrice.toFixed(2),
+          sortOrder: optionIndex,
+          status: enabled
+        };
+      }
+    );
+
+    const enabledGroup = Number(group.status) === 0 ? 0 : 1;
+    if (enabledGroup === 1 && (!hasEnabledOption || !hasZeroPrice)) {
+      throw new Error('启用分组“' + name + '”至少需要一个启用的+0元选项');
+    }
+
+    return {
+      id: group.id || null,
+      name: name,
+      sortOrder: groupIndex,
+      requiredQuantity: requiredQuantity,
+      status: enabledGroup,
+      options: normalizedOptions
+    };
+  });
+
+  return { groups: result };
 }

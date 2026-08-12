@@ -5,7 +5,11 @@ import com.restaurant.backend.dto.DishDTO;
 import com.restaurant.backend.dto.DishDetailVO;
 import com.restaurant.backend.dto.DishVO;
 import com.restaurant.backend.dto.ManagerDishDetailVO;
+import com.restaurant.backend.dto.ManagerPackageConfigVO;
 import com.restaurant.backend.dto.MenuDishDTO;
+import com.restaurant.backend.dto.PackageConfigDTO;
+import com.restaurant.backend.dto.PackageSelectionVO;
+import com.restaurant.backend.service.DishPackageService;
 import com.restaurant.backend.service.DishService;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,12 +21,18 @@ public class DishController {
 
     private final DishService dishService;
 
+    private final DishPackageService dishPackageService;
+
     public DishController(
-            DishService dishService
+            DishService dishService,
+            DishPackageService dishPackageService
     ) {
 
         this.dishService =
                 dishService;
+
+        this.dishPackageService =
+                dishPackageService;
 
     }
 
@@ -54,6 +64,18 @@ public class DishController {
                 )
         );
 
+    }
+
+    /**
+     * 顾客读取当前可用的套餐分组、选项和最低价格。
+     */
+    @GetMapping("/{id}/package-selection")
+    public Result<PackageSelectionVO> packageSelection(
+            @PathVariable Long id
+    ) {
+        return Result.success(
+                dishPackageService.getPackageSelection(id)
+        );
     }
 
     /**
@@ -98,6 +120,33 @@ public class DishController {
                         .getManagerDishDetail(id)
         );
 
+    }
+
+    /**
+     * 商家读取套餐的完整配置，包括停用分组和停用选项。
+     */
+    @GetMapping("/manage/{id}/package")
+    public Result<ManagerPackageConfigVO>
+    getManagerPackageConfig(
+            @PathVariable Long id
+    ) {
+        return Result.success(
+                dishPackageService.getManagerConfig(id)
+        );
+    }
+
+    /**
+     * 商家整体保存套餐配置；未提交的旧配置只会停用。
+     */
+    @PutMapping("/manage/{id}/package")
+    public Result<ManagerPackageConfigVO>
+    saveManagerPackageConfig(
+            @PathVariable Long id,
+            @RequestBody PackageConfigDTO dto
+    ) {
+        return Result.success(
+                dishPackageService.saveManagerConfig(id, dto)
+        );
     }
 
     /**

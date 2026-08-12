@@ -31,6 +31,17 @@ function getDishDetail(dishId) {
   });
 }
 
+function getPackageSelection(dishId) {
+  return requestUtil.request({
+    url:
+      '/api/dishes/' +
+      dishId +
+      '/package-selection',
+    method: 'GET',
+    needAuth: false
+  });
+}
+
 /**
  * 商家查询单个菜品完整资料。
  *
@@ -43,6 +54,32 @@ function getManageDishDetail(dishId) {
       dishId,
     method: 'GET',
     needAuth: true
+  });
+}
+
+function getManagePackageConfig(dishId) {
+  return requestUtil.request({
+    url:
+      '/api/dishes/manage/' +
+      dishId +
+      '/package',
+    method: 'GET',
+    needAuth: true
+  });
+}
+
+function saveManagePackageConfig(
+  dishId,
+  packageConfig
+) {
+  return requestUtil.request({
+    url:
+      '/api/dishes/manage/' +
+      dishId +
+      '/package',
+    method: 'PUT',
+    needAuth: true,
+    data: packageConfig
   });
 }
 
@@ -311,11 +348,20 @@ module.exports = {
   getDishDetail:
     getDishDetail,
 
+  getPackageSelection:
+    getPackageSelection,
+
   getManageDishes:
     getManageDishes,
 
   getManageDishDetail:
     getManageDishDetail,
+
+  getManagePackageConfig:
+    getManagePackageConfig,
+
+  saveManagePackageConfig:
+    saveManagePackageConfig,
 
   getDishImages:
     getDishImages,

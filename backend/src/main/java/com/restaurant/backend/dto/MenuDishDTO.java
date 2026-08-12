@@ -1,5 +1,6 @@
 package com.restaurant.backend.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class MenuDishDTO {
 
@@ -12,6 +13,11 @@ public class MenuDishDTO {
     private String description;
 
     private String imageUrl;
+
+    private String dishType;
+
+    @JsonProperty("package")
+    private Boolean packageDish;
 
 
     public Long getId() {
@@ -61,6 +67,26 @@ public class MenuDishDTO {
 
     public void setImageUrl(String imageUrl) {
         this.imageUrl = imageUrl;
+    }
+
+
+    public String getDishType() {
+        return dishType;
+    }
+
+
+    public void setDishType(String dishType) {
+        this.dishType = dishType;
+    }
+
+
+    public Boolean getPackageDish() {
+        return packageDish;
+    }
+
+
+    public void setPackageDish(Boolean packageDish) {
+        this.packageDish = packageDish;
     }
 
 }
