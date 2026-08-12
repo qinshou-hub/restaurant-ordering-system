@@ -32,7 +32,10 @@
           src="{{item.imageUrl}}"
           mode="aspectFill"
           data-url="{{item.imageUrl}}"
+          data-dish-id="{{dish.id}}"
+          data-dish-name="{{dish.name}}"
           bindtap="previewImage"
+          binderror="onDishImageError"
         />
       </swiper-item>
     </swiper>

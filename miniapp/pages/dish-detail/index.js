@@ -112,6 +112,29 @@ Page({
             cart.getQuantity(dishId)
         });
 
+        images.forEach(
+          function (image, imageIndex) {
+            imageUtil
+              .prepareImageUrl(image.imageUrl)
+              .then(function (displayUrl) {
+                if (!displayUrl || displayUrl === image.imageUrl) {
+                  return;
+                }
+
+                const updates = {};
+                updates[
+                  'images[' + imageIndex + '].imageUrl'
+                ] = displayUrl;
+
+                if (imageIndex === 0) {
+                  updates['dish.imageUrl'] = displayUrl;
+                }
+
+                that.setData(updates);
+              });
+          }
+        );
+
         wx.setNavigationBarTitle({
           title:
             normalizedDish.name ||
@@ -220,6 +243,20 @@ Page({
         urls: urls
       });
     }
+  },
+
+  /**
+   * 真机图片加载失败诊断。
+   */
+  onDishImageError: function (event) {
+    const dataset = event.currentTarget.dataset || {};
+
+    console.error('[菜品详情图片加载失败]', {
+      dishId: dataset.dishId,
+      dishName: dataset.dishName,
+      imageUrl: dataset.url,
+      detail: event.detail
+    });
   },
 
   retryLoad: function () {

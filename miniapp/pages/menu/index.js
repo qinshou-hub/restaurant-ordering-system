@@ -512,6 +512,42 @@ Page({
             cartSummary.totalPrice,
           cartVisible: false
         });
+
+        normalizedCategories.forEach(
+          function (category, categoryIndex) {
+            category.dishes.forEach(
+              function (dish, dishIndex) {
+                if (!dish.imageUrl) {
+                  return;
+                }
+
+                imageUtil
+                  .prepareImageUrl(dish.imageUrl)
+                  .then(function (displayUrl) {
+                    if (!displayUrl || displayUrl === dish.imageUrl) {
+                      return;
+                    }
+
+                    const updates = {};
+                    const categoryPath =
+                      'categories[' + categoryIndex +
+                      '].dishes[' + dishIndex +
+                      '].imageUrl';
+
+                    updates[categoryPath] = displayUrl;
+
+                    if (categoryIndex === that.data.activeIndex) {
+                      updates[
+                        'activeDishes[' + dishIndex + '].imageUrl'
+                      ] = displayUrl;
+                    }
+
+                    that.setData(updates);
+                  });
+              }
+            );
+          }
+        );
       })
       .catch(function (error) {
         console.error('[菜单加载失败]', error);
@@ -1167,5 +1203,19 @@ Page({
    */
   retryLoad: function () {
     this.loadMenu();
+  },
+
+  /**
+   * 真机图片加载失败诊断。
+   */
+  onDishImageError: function (event) {
+    const dataset = event.currentTarget.dataset || {};
+
+    console.error('[菜单菜品图片加载失败]', {
+      dishId: dataset.dishId,
+      dishName: dataset.dishName,
+      imageUrl: dataset.imageUrl,
+      detail: event.detail
+    });
   }
 });

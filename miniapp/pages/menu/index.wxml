@@ -49,7 +49,16 @@
                 <!-- 菜品图片 -->
                 <view class="dish-image-box">
 
-                    <image wx:if="{{item.imageUrl}}" class="dish-image" src="{{item.imageUrl}}" mode="aspectFill" />
+                    <image
+                        wx:if="{{item.imageUrl}}"
+                        class="dish-image"
+                        src="{{item.imageUrl}}"
+                        mode="aspectFill"
+                        data-dish-id="{{item.id}}"
+                        data-dish-name="{{item.name}}"
+                        data-image-url="{{item.imageUrl}}"
+                        binderror="onDishImageError"
+                    />
 
                     <view wx:else class="image-placeholder">
                         暂无图片
