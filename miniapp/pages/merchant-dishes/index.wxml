@@ -473,13 +473,22 @@
             <text class="package-delete" data-group-index="{{groupIndex}}" bindtap="removePackageGroup">移除分组</text>
           </view>
 
-          <view class="package-option" wx:for="{{group.options}}" wx:key="sortOrder" wx:for-item="option" wx:for-index="optionIndex">
-            <picker mode="selector" range="{{normalDishOptions}}" range-key="name" value="{{option.dishPickerIndex}}" disabled="{{option.id !== null}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindchange="changePackageOptionDish">
-              <view class="package-option-dish">{{option.dishName || '选择普通菜品'}} ▼</view>
-            </picker>
-
-            <view class="field-tip" wx:if="{{option.id !== null}}">
-              已保存选项不能直接更换菜品；如需更换，请移除后新增。
+          <view class="package-option-grid">
+          <view class="package-option {{packageOptionDrag && packageOptionDrag.groupIndex === groupIndex && packageOptionDrag.sourceIndex === optionIndex ? 'package-option-placeholder-active' : ''}}" wx:for="{{group.options}}" wx:key="dishId" wx:for-item="option" wx:for-index="optionIndex" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" style="transform: translate3d({{option.dragX || 0}}px, {{option.dragY || 0}}px, 0);">
+            <view class="package-option-top">
+              <image class="package-option-image" wx:if="{{option.displayImageUrl}}" src="{{option.displayImageUrl}}" mode="aspectFill" />
+              <view class="package-option-image package-option-placeholder" wx:else>暂无图片</view>
+              <view class="package-option-dish">{{option.dishName}}</view>
+              <view class="package-drag-handle" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" catchtouchstart="startPackageOptionDrag" catchtouchmove="movePackageOptionDrag" catchtouchend="finishPackageOptionDrag" catchtouchcancel="cancelPackageOptionDrag">
+                <view class="package-drag-dots">
+                  <text class="package-drag-dot"></text>
+                  <text class="package-drag-dot"></text>
+                  <text class="package-drag-dot"></text>
+                  <text class="package-drag-dot"></text>
+                  <text class="package-drag-dot"></text>
+                  <text class="package-drag-dot"></text>
+                </view>
+              </view>
             </view>
 
             <view class="package-option-price-row">
@@ -488,17 +497,17 @@
               <switch checked="{{option.status === 1}}" color="#07c160" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindchange="togglePackageOption" />
             </view>
 
-            <view class="package-order-actions">
-              <text wx:if="{{optionIndex > 0}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" data-direction="-1" bindtap="movePackageOption">上移</text>
-              <text wx:if="{{optionIndex < group.options.length - 1}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" data-direction="1" bindtap="movePackageOption">下移</text>
+            <view class="package-option-actions">
+              <text class="package-option-status">{{option.status === 1 ? '已上架' : '已下架'}}</text>
               <text class="package-delete" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindtap="removePackageOption">移除选项</text>
             </view>
           </view>
+          </view>
 
-          <button size="mini" class="package-add-option" data-group-index="{{groupIndex}}" bindtap="addPackageOption">添加菜品选项</button>
+          <button size="mini" class="package-add-option" data-group-index="{{groupIndex}}" bindtap="addPackageOption">批量添加菜品</button>
         </view>
 
-        <view class="field-tip">“移除”将在整体保存后逻辑停用旧配置，不会直接物理删除历史记录。</view>
+        <view class="field-tip">按住菜品卡片右上角的六点标识，拖到另一张卡片后松开即可调整顺序。“移除”将在整体保存后永久删除套餐配置，历史订单快照不受影响。</view>
       </view>
 
       <view class="form-field image-manager">
@@ -716,6 +725,35 @@
 
   </view>
 
+</view>
+
+<view class="package-option-drag-mirror {{packageOptionDragMirror.dropping ? 'package-option-drag-dropping' : ''}}" wx:if="{{packageOptionDragMirror}}" style="left: {{packageOptionDragMirror.left}}px; top: {{packageOptionDragMirror.top}}px; width: {{packageOptionDragMirror.width}}px; height: {{packageOptionDragMirror.height}}px;">
+  <image class="package-option-image" wx:if="{{packageOptionDragMirror.option.displayImageUrl}}" src="{{packageOptionDragMirror.option.displayImageUrl}}" mode="aspectFill" />
+  <view class="package-option-image package-option-placeholder" wx:else>暂无图片</view>
+  <view class="package-option-dish">{{packageOptionDragMirror.option.dishName}}</view>
+</view>
+
+<view class="package-dish-picker-mask" wx:if="{{packageDishPickerVisible}}" bindtap="closePackageDishPicker">
+  <view class="package-dish-picker-panel" catchtap="stopPropagation">
+    <view class="package-dish-picker-header">
+      <view class="package-dish-picker-title">选择菜品</view>
+      <view class="package-dish-picker-close" bindtap="closePackageDishPicker">×</view>
+    </view>
+    <scroll-view class="package-dish-picker-scroll" scroll-y>
+      <view class="package-dish-grid">
+        <view class="package-dish-card {{item.selected ? 'package-dish-selected' : ''}}" wx:for="{{packageDishPickerOptions}}" wx:key="id" data-dish-id="{{item.id}}" bindtap="togglePackageOptionDish">
+          <image class="package-dish-image" wx:if="{{item.displayImageUrl}}" src="{{item.displayImageUrl}}" mode="aspectFill" />
+          <view class="package-dish-image package-dish-placeholder" wx:else>暂无图片</view>
+          <view class="package-dish-name">{{item.name}}</view>
+          <view class="package-dish-check">{{item.selected ? '✓' : ''}}</view>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="package-dish-picker-footer">
+      <view>已选 {{packageDishPickerSelectedIds.length}} 项</view>
+      <button class="package-dish-confirm" bindtap="confirmPackageOptionDishes">确认添加</button>
+    </view>
+  </view>
 </view>
 
 </view>

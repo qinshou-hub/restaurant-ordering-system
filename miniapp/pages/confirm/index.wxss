@@ -21,34 +21,45 @@
 
 .dish-item {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     padding: 22rpx 0;
     border-bottom: 1rpx solid #eeeeee;
+    gap: 20rpx;
 }
 
-.dish-main {
-    display: flex;
-    align-items: center;
+.dish-info {
+    flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .dish-name {
-    max-width: 380rpx;
+    width: 100%;
     overflow: hidden;
     font-size: 29rpx;
+    font-weight: 600;
     color: #222222;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
+.dish-side {
+    flex-shrink: 0;
+    display: flex;
+    min-width: 120rpx;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
 .dish-quantity {
-    margin-left: 20rpx;
     font-size: 26rpx;
     color: #888888;
 }
 
 .dish-subtotal {
+    margin-top: 12rpx;
     font-size: 29rpx;
     font-weight: bold;
     color: #333333;
@@ -308,4 +319,41 @@
     background: #bfbfbf;
     color: #ffffff;
 }
-.package-selection { width: 100%; margin-top: 10rpx; color: #888; font-size: 24rpx; line-height: 1.6; }
+.package-selection {
+    width: 100%;
+    margin-top: 12rpx;
+    color: #888888;
+    font-size: 23rpx;
+    line-height: 1.5;
+}
+
+.package-selection-row {
+    display: flex;
+    min-width: 0;
+    align-items: baseline;
+    margin-top: 4rpx;
+}
+
+.package-selection-row:first-child {
+    margin-top: 0;
+}
+
+.package-group-name {
+    flex-shrink: 0;
+    margin-right: 8rpx;
+    color: #777777;
+}
+
+.package-dish-name {
+    min-width: 0;
+    overflow: hidden;
+    color: #666666;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.package-dish-quantity {
+    flex-shrink: 0;
+    margin-left: 6rpx;
+    color: #888888;
+}

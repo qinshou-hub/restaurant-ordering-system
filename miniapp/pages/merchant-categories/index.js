@@ -26,7 +26,11 @@ Page({
     submitting: false,
 
     operatingId: null,
-    operatingType: ''
+    operatingType: '',
+
+    categoryDrag: null,
+    categoryDragMirror: null,
+    sorting: false
   },
 
   /**
@@ -34,34 +38,6 @@ Page({
    */
   onShow: function () {
     this.checkMerchantAndLoad();
-  },
-
-  /**
-   * 下拉刷新。
-   */
-  onPullDownRefresh: function () {
-    const that = this;
-
-    categoryApi
-      .getManageCategories()
-      .then(function (categories) {
-        that.handleCategoriesLoaded(
-          categories
-        );
-
-        wx.stopPullDownRefresh();
-      })
-      .catch(function (error) {
-        wx.stopPullDownRefresh();
-
-        wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '刷新失败',
-          icon: 'none'
-        });
-      });
   },
 
   /**
@@ -169,6 +145,9 @@ Page({
             category,
             {
               status: status,
+
+              dragX: 0,
+              dragY: 0,
 
               statusName:
                 category.statusName ||
@@ -598,6 +577,171 @@ Page({
             error && error.message
               ? error.message
               : '操作失败',
+          icon: 'none',
+          duration: 3000
+        });
+      });
+  },
+
+  /**
+   * 从拖动手柄开始调整分类顺序。
+   */
+  startCategoryDrag: function (event) {
+    if (this.data.sorting || this.data.operatingId !== null) {
+      return;
+    }
+
+    const sourceIndex = Number(event.currentTarget.dataset.index);
+    const touch = event.touches && event.touches[0];
+    const category = this.data.categories[sourceIndex];
+    if (!touch || !category) return;
+
+    const that = this;
+    wx.createSelectorQuery()
+      .selectAll('.category-card')
+      .boundingClientRect(function (rects) {
+        const orderedRects = (rects || []).sort(function (left, right) {
+          return Number(left.dataset.index) - Number(right.dataset.index);
+        });
+        const sourceRect = orderedRects[sourceIndex];
+        if (!sourceRect) return;
+
+        that.setData({
+          categoryDrag: {
+            sourceIndex: sourceIndex,
+            targetIndex: sourceIndex,
+            offsetX: touch.clientX - sourceRect.left,
+            offsetY: touch.clientY - sourceRect.top,
+            rects: orderedRects,
+            originalCategories: that.data.categories.map(function (item) {
+              return Object.assign({}, item, { dragX: 0, dragY: 0 });
+            })
+          },
+          categoryDragMirror: {
+            category: category,
+            left: sourceRect.left,
+            top: sourceRect.top,
+            width: sourceRect.width,
+            height: sourceRect.height,
+            dropping: false
+          }
+        });
+        that.updateCategoryDragOffsets(sourceIndex, sourceIndex, orderedRects);
+      })
+      .exec();
+  },
+
+  moveCategoryDrag: function (event) {
+    const drag = this.data.categoryDrag;
+    const touch = event.touches && event.touches[0];
+    if (!drag || !touch) return;
+
+    let targetIndex = drag.targetIndex;
+    let shortest = Number.MAX_VALUE;
+    drag.rects.forEach(function (rect) {
+      const x = touch.clientX - (rect.left + rect.width / 2);
+      const y = touch.clientY - (rect.top + rect.height / 2);
+      const distance = x * x + y * y;
+      if (distance < shortest) {
+        shortest = distance;
+        targetIndex = Number(rect.dataset.index);
+      }
+    });
+
+    const updates = {
+      'categoryDragMirror.left': touch.clientX - drag.offsetX,
+      'categoryDragMirror.top': touch.clientY - drag.offsetY
+    };
+    if (targetIndex !== drag.targetIndex) {
+      updates['categoryDrag.targetIndex'] = targetIndex;
+    }
+    this.setData(updates);
+
+    if (targetIndex !== drag.targetIndex) {
+      this.updateCategoryDragOffsets(drag.sourceIndex, targetIndex, drag.rects);
+    }
+  },
+
+  updateCategoryDragOffsets: function (sourceIndex, targetIndex, rects) {
+    const updates = {};
+    rects.forEach(function (rect, index) {
+      let destinationIndex = index;
+      if (sourceIndex < targetIndex && index > sourceIndex && index <= targetIndex) {
+        destinationIndex = index - 1;
+      } else if (sourceIndex > targetIndex && index >= targetIndex && index < sourceIndex) {
+        destinationIndex = index + 1;
+      }
+      const destination = rects[destinationIndex] || rect;
+      updates['categories[' + index + '].dragX'] = destination.left - rect.left;
+      updates['categories[' + index + '].dragY'] = destination.top - rect.top;
+    });
+    this.setData(updates);
+  },
+
+  finishCategoryDrag: function () {
+    const drag = this.data.categoryDrag;
+    if (!drag || !this.data.categoryDragMirror) return;
+    const targetRect = drag.rects[drag.targetIndex];
+    if (!targetRect) return this.cancelCategoryDrag();
+
+    this.setData({
+      'categoryDragMirror.left': targetRect.left,
+      'categoryDragMirror.top': targetRect.top,
+      'categoryDragMirror.dropping': true
+    });
+
+    const that = this;
+    setTimeout(function () {
+      const categories = that.data.categories.map(function (item) {
+        return Object.assign({}, item, { dragX: 0, dragY: 0 });
+      });
+      const moved = categories.splice(drag.sourceIndex, 1)[0];
+      categories.splice(drag.targetIndex, 0, moved);
+
+      that.setData({
+        categories: categories,
+        categoryDrag: null,
+        categoryDragMirror: null
+      });
+
+      if (drag.sourceIndex === drag.targetIndex) return;
+      that.saveCategoryOrder(categories, drag.originalCategories);
+    }, 180);
+  },
+
+  cancelCategoryDrag: function () {
+    const drag = this.data.categoryDrag;
+    this.setData({
+      categories: drag && drag.originalCategories
+        ? drag.originalCategories
+        : this.data.categories.map(function (item) {
+            return Object.assign({}, item, { dragX: 0, dragY: 0 });
+          }),
+      categoryDrag: null,
+      categoryDragMirror: null
+    });
+  },
+
+  saveCategoryOrder: function (categories, originalCategories) {
+    const that = this;
+    that.setData({ sorting: true });
+
+    categoryApi.sortCategories(categories.map(function (category) {
+      return Number(category.id);
+    }))
+      .then(function (savedCategories) {
+        that.setData({ sorting: false });
+        that.handleCategoriesLoaded(savedCategories);
+        wx.showToast({ title: '顺序已保存', icon: 'success' });
+      })
+      .catch(function (error) {
+        console.error('[分类排序保存失败]', error);
+        that.setData({
+          sorting: false,
+          categories: originalCategories
+        });
+        wx.showToast({
+          title: error && error.message ? error.message : '排序保存失败，已恢复原顺序',
           icon: 'none',
           duration: 3000
         });

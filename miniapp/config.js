@@ -11,7 +11,7 @@ const IS_DEVTOOLS =
 const BASE_URL =
   IS_DEVTOOLS
     ? 'http://127.0.0.1:8080'
-    : 'http://192.168.1.11:8080';
+    : 'http://192.168.1.6:8080';
 
 /**
  * 开发模式开关

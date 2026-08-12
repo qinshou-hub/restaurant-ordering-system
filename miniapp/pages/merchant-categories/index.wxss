@@ -81,41 +81,116 @@
   }
   
   .category-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18rpx;
     padding-bottom: 30rpx;
   }
   
   .category-card {
-    padding: 30rpx;
-    margin-bottom: 22rpx;
-    border-radius: 20rpx;
+    position: relative;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 22rpx 20rpx 18rpx;
+    border-radius: 18rpx;
     background: #ffffff;
     box-shadow:
       0 6rpx 24rpx
       rgba(0, 0, 0, 0.04);
+    transition: transform 180ms ease;
+  }
+
+  .category-card-placeholder {
+    opacity: 0.24;
+  }
+
+  .category-drag-handle {
+    position: absolute;
+    top: 8rpx;
+    right: 8rpx;
+    z-index: 2;
+    display: flex;
+    width: 44rpx;
+    height: 44rpx;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.58);
+  }
+
+  .category-drag-dots {
+    display: grid;
+    grid-template-columns: repeat(2, 5rpx);
+    grid-template-rows: repeat(3, 5rpx);
+    gap: 3rpx;
+  }
+
+  .category-drag-dot {
+    width: 5rpx;
+    height: 5rpx;
+    border-radius: 50%;
+    background: #ffffff;
+  }
+
+  .category-drag-mirror {
+    position: fixed;
+    z-index: 500;
+    box-sizing: border-box;
+    padding: 22rpx 20rpx 18rpx;
+    border-radius: 18rpx;
+    background: #ffffff;
+    box-shadow: 0 16rpx 46rpx rgba(0, 0, 0, 0.24);
+    opacity: 0.96;
+    pointer-events: none;
+    transform: scale(1.035);
+    transition: left 180ms ease, top 180ms ease, transform 180ms ease;
+  }
+
+  .category-drag-dropping {
+    transform: scale(1);
+  }
+
+  .category-drag-mirror-tip {
+    padding-top: 14rpx;
+    margin-top: 12rpx;
+    border-top: 1rpx solid #eeeeee;
+    font-size: 20rpx;
+    color: #1677ff;
   }
   
   .category-main {
     display: flex;
+    min-height: 90rpx;
     align-items: flex-start;
     justify-content: space-between;
+    gap: 8rpx;
+    padding-right: 54rpx;
+  }
+
+  .category-info {
+    min-width: 0;
   }
   
   .category-name {
-    font-size: 34rpx;
+    overflow: hidden;
+    font-size: 29rpx;
     font-weight: bold;
     color: #222222;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   
   .category-id {
-    margin-top: 10rpx;
-    font-size: 23rpx;
+    margin-top: 6rpx;
+    font-size: 21rpx;
     color: #aaaaaa;
   }
   
   .status-badge {
-    padding: 8rpx 18rpx;
+    flex-shrink: 0;
+    padding: 6rpx 12rpx;
     border-radius: 24rpx;
-    font-size: 24rpx;
+    font-size: 21rpx;
   }
   
   .status-enabled {
@@ -130,15 +205,22 @@
   
   .action-bar {
     display: flex;
-    justify-content: flex-end;
-    padding-top: 24rpx;
-    margin-top: 24rpx;
+    justify-content: space-between;
+    padding-top: 16rpx;
+    margin-top: 14rpx;
     border-top: 1rpx solid #eeeeee;
+    gap: 10rpx;
   }
   
   .action-button {
-    margin: 0 0 0 16rpx;
+    flex: 1;
+    min-width: 0;
+    height: 58rpx;
+    margin: 0;
+    padding: 0 8rpx;
     border-radius: 28rpx;
+    font-size: 24rpx;
+    line-height: 58rpx;
   }
   
   .edit-button {

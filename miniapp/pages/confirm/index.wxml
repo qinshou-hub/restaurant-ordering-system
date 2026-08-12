@@ -13,23 +13,24 @@
     wx:key="cartKey"
   >
 
-    <view class="dish-main">
+    <view class="dish-info">
       <text class="dish-name">
         {{item.name}}
       </text>
 
-      <text class="dish-quantity">
-        × {{item.quantity}}
-      </text>
+      <view class="package-selection" wx:if="{{item.dishType === 'PACKAGE'}}">
+        <view class="package-selection-row" wx:for="{{item.packageSelections}}" wx:key="optionId" wx:for-item="selection">
+          <text class="package-group-name">{{selection.groupName}}：</text>
+          <text class="package-dish-name">{{selection.dishName}}</text>
+          <text class="package-dish-quantity" wx:if="{{selection.quantity > 1}}">×{{selection.quantity}}</text>
+        </view>
+      </view>
     </view>
 
-    <view class="package-selection" wx:if="{{item.dishType === 'PACKAGE'}}">
-      <view wx:for="{{item.packageSelections}}" wx:key="optionId" wx:for-item="selection">{{selection.groupName}}: {{selection.dishName}}{{selection.quantity > 1 ? ' x' + selection.quantity : ''}}</view>
+    <view class="dish-side">
+      <text class="dish-quantity">× {{item.quantity}}</text>
+      <text class="dish-subtotal">¥{{item.subtotal}}</text>
     </view>
-
-    <text class="dish-subtotal">
-      ¥{{item.subtotal}}
-    </text>
 
   </view>
 

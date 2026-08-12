@@ -85,6 +85,12 @@ Page({
     normalDishOptions: [],
     packageGroups: [],
     packageSaving: false,
+    packageDishPickerVisible: false,
+    packageDishPickerGroupIndex: null,
+    packageDishPickerOptions: [],
+    packageDishPickerSelectedIds: [],
+    packageOptionDrag: null,
+    packageOptionDragMirror: null,
 
     // 表单中的已上传图片
     formImages: [],
@@ -871,7 +877,13 @@ Page({
       },
       dishTypeIndex: 0,
       packageGroups: [],
-      packageSaving: false
+      packageSaving: false,
+      packageDishPickerVisible: false,
+      packageDishPickerGroupIndex: null,
+      packageDishPickerOptions: [],
+      packageDishPickerSelectedIds: [],
+      packageOptionDrag: null,
+      packageOptionDragMirror: null
     });
   },
 
@@ -963,10 +975,29 @@ Page({
 
   removePackageGroup: function (event) {
     const groupIndex = Number(event.currentTarget.dataset.groupIndex);
-    const groups = this.data.packageGroups.slice();
-    groups.splice(groupIndex, 1);
-    renumberPackageGroups(groups);
-    this.setData({ packageGroups: groups });
+    const group = this.data.packageGroups[groupIndex];
+    const that = this;
+    const remove = function () {
+      const groups = that.data.packageGroups.slice();
+      groups.splice(groupIndex, 1);
+      renumberPackageGroups(groups);
+      that.setData({ packageGroups: groups });
+    };
+
+    if (!group || !group.id) {
+      remove();
+      return;
+    }
+
+    wx.showModal({
+      title: '确认移除分组',
+      content: '保存后将永久删除该分组及其中全部选项，历史订单不受影响。',
+      confirmText: '移除',
+      confirmColor: '#e64340',
+      success: function (result) {
+        if (result.confirm) remove();
+      }
+    });
   },
 
   movePackageGroup: function (event) {
@@ -986,8 +1017,7 @@ Page({
 
   addPackageOption: function (event) {
     const groupIndex = Number(event.currentTarget.dataset.groupIndex);
-    const groups = this.data.packageGroups.slice();
-    const group = groups[groupIndex];
+    const group = this.data.packageGroups[groupIndex];
     const candidates = this.data.normalDishOptions;
 
     if (!group || candidates.length <= 0) {
@@ -1003,27 +1033,228 @@ Page({
     group.options.forEach(function (option) {
       used[Number(option.dishId)] = true;
     });
-    const candidateIndex = candidates.findIndex(
-      function (dish) {
-        return !used[Number(dish.id)];
-      }
-    );
-    if (candidateIndex < 0) {
+    const available = candidates.filter(function (dish) {
+      return !used[Number(dish.id)];
+    });
+    if (available.length <= 0) {
       wx.showToast({ title: '可选普通菜品已全部加入', icon: 'none' });
       return;
     }
 
-    const candidate = candidates[candidateIndex];
-    group.options.push({
-      id: null,
-      dishId: candidate.id,
-      dishName: candidate.name,
-      dishPickerIndex: candidateIndex,
-      additionalPrice: '0.00',
-      status: 1,
-      sortOrder: group.options.length
+    this.setData({
+      packageDishPickerVisible: true,
+      packageDishPickerGroupIndex: groupIndex,
+      packageDishPickerOptions: available.map(function (dish) {
+        return Object.assign({}, dish, { selected: false });
+      }),
+      packageDishPickerSelectedIds: []
+    });
+  },
+
+  togglePackageOptionDish: function (event) {
+    const dishId = Number(event.currentTarget.dataset.dishId);
+    const selectedIds = this.data.packageDishPickerSelectedIds.slice();
+    const selectedIndex = selectedIds.indexOf(dishId);
+    if (selectedIndex >= 0) {
+      selectedIds.splice(selectedIndex, 1);
+    } else {
+      selectedIds.push(dishId);
+    }
+    const options = this.data.packageDishPickerOptions.map(function (dish) {
+      return Object.assign({}, dish, {
+        selected: selectedIds.indexOf(Number(dish.id)) >= 0
+      });
+    });
+    this.setData({
+      packageDishPickerOptions: options,
+      packageDishPickerSelectedIds: selectedIds
+    });
+  },
+
+  confirmPackageOptionDishes: function () {
+    const groups = this.data.packageGroups.slice();
+    const groupIndex = Number(this.data.packageDishPickerGroupIndex);
+    const group = groups[groupIndex];
+    const selectedIds = this.data.packageDishPickerSelectedIds;
+    if (!group || selectedIds.length <= 0) {
+      wx.showToast({ title: '请至少勾选一个菜品', icon: 'none' });
+      return;
+    }
+    if (group.options.length + selectedIds.length > 30) {
+      wx.showToast({ title: '每组最多30个选项', icon: 'none' });
+      return;
+    }
+    const selectedDishes = this.data.normalDishOptions.filter(function (dish) {
+      return selectedIds.indexOf(Number(dish.id)) >= 0;
+    });
+    if (selectedDishes.length !== selectedIds.length) {
+      this.closePackageDishPicker();
+      return;
+    }
+    const candidates = this.data.normalDishOptions;
+    selectedDishes.forEach(function (candidate) {
+      group.options.push({
+        id: null,
+        dishId: candidate.id,
+        dishName: candidate.name,
+        imageUrl: candidate.imageUrl || '',
+        displayImageUrl: candidate.displayImageUrl || '',
+        dishPickerIndex: candidates.findIndex(function (dish) {
+          return Number(dish.id) === Number(candidate.id);
+        }),
+        additionalPrice: '0.00',
+        status: 1,
+        sortOrder: group.options.length,
+        dragX: 0,
+        dragY: 0
+      });
     });
     this.setData({ packageGroups: groups });
+    this.closePackageDishPicker();
+  },
+
+  closePackageDishPicker: function () {
+    this.setData({
+      packageDishPickerVisible: false,
+      packageDishPickerGroupIndex: null,
+      packageDishPickerOptions: [],
+      packageDishPickerSelectedIds: []
+    });
+  },
+
+  startPackageOptionDrag: function (event) {
+    const groupIndex = Number(event.currentTarget.dataset.groupIndex);
+    const sourceIndex = Number(event.currentTarget.dataset.optionIndex);
+    const touch = event.touches && event.touches[0];
+    const option = this.data.packageGroups[groupIndex] &&
+      this.data.packageGroups[groupIndex].options[sourceIndex];
+    if (!touch || !option) return;
+    const that = this;
+    wx.createSelectorQuery().selectAll('.package-option').boundingClientRect(
+      function (allRects) {
+        const rects = (allRects || []).filter(function (rect) {
+          return Number(rect.dataset.groupIndex) === groupIndex;
+        }).sort(function (left, right) {
+          return Number(left.dataset.optionIndex) - Number(right.dataset.optionIndex);
+        });
+        const sourceRect = rects[sourceIndex];
+        if (!sourceRect) return;
+        that.setData({
+          packageOptionDrag: {
+            groupIndex: groupIndex,
+            sourceIndex: sourceIndex,
+            targetIndex: sourceIndex,
+            offsetX: touch.clientX - sourceRect.left,
+            offsetY: touch.clientY - sourceRect.top,
+            rects: rects
+          },
+          packageOptionDragMirror: {
+            option: option,
+            left: sourceRect.left,
+            top: sourceRect.top,
+            width: sourceRect.width,
+            height: sourceRect.height,
+            dropping: false
+          }
+        });
+        that.updatePackageOptionDragOffsets(
+          groupIndex, sourceIndex, sourceIndex, rects
+        );
+      }
+    ).exec();
+  },
+
+  movePackageOptionDrag: function (event) {
+    const drag = this.data.packageOptionDrag;
+    const touch = event.touches && event.touches[0];
+    if (!drag || !touch) return;
+    let targetIndex = drag.targetIndex;
+    let shortest = Number.MAX_VALUE;
+    drag.rects.forEach(function (rect) {
+      const x = touch.clientX - (rect.left + rect.width / 2);
+      const y = touch.clientY - (rect.top + rect.height / 2);
+      const distance = x * x + y * y;
+      if (distance < shortest) {
+        shortest = distance;
+        targetIndex = Number(rect.dataset.optionIndex);
+      }
+    });
+    const updates = {
+      'packageOptionDragMirror.left': touch.clientX - drag.offsetX,
+      'packageOptionDragMirror.top': touch.clientY - drag.offsetY
+    };
+    if (targetIndex !== drag.targetIndex) {
+      updates['packageOptionDrag.targetIndex'] = targetIndex;
+    }
+    this.setData(updates);
+    if (targetIndex !== drag.targetIndex) {
+      this.updatePackageOptionDragOffsets(
+        drag.groupIndex, drag.sourceIndex, targetIndex, drag.rects
+      );
+    }
+  },
+
+  updatePackageOptionDragOffsets: function (groupIndex, sourceIndex, targetIndex, rects) {
+    const updates = {};
+    rects.forEach(function (rect, index) {
+      let destinationIndex = index;
+      if (sourceIndex < targetIndex && index > sourceIndex && index <= targetIndex) {
+        destinationIndex = index - 1;
+      } else if (sourceIndex > targetIndex && index >= targetIndex && index < sourceIndex) {
+        destinationIndex = index + 1;
+      }
+      const destination = rects[destinationIndex] || rect;
+      updates['packageGroups[' + groupIndex + '].options[' + index + '].dragX'] =
+        destination.left - rect.left;
+      updates['packageGroups[' + groupIndex + '].options[' + index + '].dragY'] =
+        destination.top - rect.top;
+    });
+    this.setData(updates);
+  },
+
+  finishPackageOptionDrag: function () {
+    const drag = this.data.packageOptionDrag;
+    if (!drag || !this.data.packageOptionDragMirror) return;
+    const targetRect = drag.rects[drag.targetIndex];
+    if (!targetRect) return this.cancelPackageOptionDrag();
+    this.setData({
+      'packageOptionDragMirror.left': targetRect.left,
+      'packageOptionDragMirror.top': targetRect.top,
+      'packageOptionDragMirror.dropping': true
+    });
+    const that = this;
+    setTimeout(function () {
+      const groups = that.data.packageGroups.slice();
+      const options = groups[drag.groupIndex] && groups[drag.groupIndex].options;
+      if (!options) return that.cancelPackageOptionDrag();
+      const moved = options.splice(drag.sourceIndex, 1)[0];
+      options.splice(drag.targetIndex, 0, moved);
+      renumberPackageOptions(options);
+      options.forEach(function (option) {
+        option.dragX = 0;
+        option.dragY = 0;
+      });
+      that.setData({
+        packageGroups: groups,
+        packageOptionDrag: null,
+        packageOptionDragMirror: null
+      });
+    }, 180);
+  },
+
+  cancelPackageOptionDrag: function () {
+    const groups = this.data.packageGroups.slice();
+    groups.forEach(function (group) {
+      group.options.forEach(function (option) {
+        option.dragX = 0;
+        option.dragY = 0;
+      });
+    });
+    this.setData({
+      packageGroups: groups,
+      packageOptionDrag: null,
+      packageOptionDragMirror: null
+    });
   },
 
   changePackageOptionDish: function (event) {
@@ -1067,10 +1298,30 @@ Page({
   removePackageOption: function (event) {
     const groupIndex = Number(event.currentTarget.dataset.groupIndex);
     const optionIndex = Number(event.currentTarget.dataset.optionIndex);
-    const groups = this.data.packageGroups.slice();
-    groups[groupIndex].options.splice(optionIndex, 1);
-    renumberPackageOptions(groups[groupIndex].options);
-    this.setData({ packageGroups: groups });
+    const group = this.data.packageGroups[groupIndex];
+    const option = group && group.options[optionIndex];
+    const that = this;
+    const remove = function () {
+      const groups = that.data.packageGroups.slice();
+      groups[groupIndex].options.splice(optionIndex, 1);
+      renumberPackageOptions(groups[groupIndex].options);
+      that.setData({ packageGroups: groups });
+    };
+
+    if (!option || !option.id) {
+      remove();
+      return;
+    }
+
+    wx.showModal({
+      title: '确认移除选项',
+      content: '保存后将永久删除该套餐选项，历史订单不受影响。',
+      confirmText: '移除',
+      confirmColor: '#e64340',
+      success: function (result) {
+        if (result.confirm) remove();
+      }
+    });
   },
 
   movePackageOption: function (event) {
@@ -1436,6 +1687,12 @@ Page({
    * 从相册或相机选择菜品图片。
    */
   chooseDishImages: function () {
+    const formImages = Array.isArray(this.data.formImages)
+      ? this.data.formImages
+      : [];
+    const pendingImages = Array.isArray(this.data.pendingImages)
+      ? this.data.pendingImages
+      : [];
     if (
       this.data.formLoading ||
       this.data.submitting ||
@@ -1446,8 +1703,8 @@ Page({
     }
 
     const currentCount =
-      this.data.formImages.length +
-      this.data.pendingImages.length;
+      formImages.length +
+      pendingImages.length;
 
     const remaining =
       MAX_DISH_IMAGES -
@@ -1515,7 +1772,9 @@ Page({
 
         that.setData({
           pendingImages:
-            that.data.pendingImages
+            (Array.isArray(that.data.pendingImages)
+              ? that.data.pendingImages
+              : [])
               .concat(accepted)
         });
 
@@ -1559,7 +1818,9 @@ Page({
     }
 
     const queue =
-      that.data.pendingImages.filter(
+      (Array.isArray(that.data.pendingImages)
+        ? that.data.pendingImages
+        : []).filter(
         function (image) {
           return (
             image.status ===
@@ -1631,7 +1892,9 @@ Page({
           successCount += 1;
 
           const remainingPending =
-            that.data.pendingImages
+            (Array.isArray(that.data.pendingImages)
+              ? that.data.pendingImages
+              : [])
               .filter(
                 function (item) {
                   return (
@@ -1643,7 +1906,9 @@ Page({
 
           const formImages =
             normalizeImages(
-              that.data.formImages
+              (Array.isArray(that.data.formImages)
+                ? that.data.formImages
+                : [])
                 .concat([image])
             );
 
@@ -1686,7 +1951,9 @@ Page({
   ) {
     this.setData({
       pendingImages:
-        this.data.pendingImages.map(
+        (Array.isArray(this.data.pendingImages)
+          ? this.data.pendingImages
+          : []).map(
           function (image) {
             if (
               image.localId !== localId
@@ -2281,11 +2548,15 @@ function normalizePackageGroups(groups, normalDishes) {
           id: option.id || null,
           dishId: Number(option.dishId),
           dishName: option.dishName || '',
+          imageUrl: option.imageUrl || '',
+          displayImageUrl: buildImageUrl(option.imageUrl),
           dishPickerIndex: dishPickerIndex,
           additionalPrice:
             Number(option.additionalPrice || 0).toFixed(2),
           status: Number(option.status) === 0 ? 0 : 1,
-          sortOrder: optionIndex
+          sortOrder: optionIndex,
+          dragX: 0,
+          dragY: 0
         };
       })
     };

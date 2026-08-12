@@ -20,4 +20,10 @@ public class Category {
 
     private Integer status;
 
+    /**
+     * 商家配置的展示顺序，数值越小越靠前。
+     */
+    @Column(name = "sort_order", nullable = false)
+    private Integer sortOrder = 0;
+
 }

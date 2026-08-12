@@ -4,6 +4,7 @@ import com.restaurant.backend.entity.Category;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import org.springframework.data.jpa.repository.Query;
 
 public interface CategoryRepository
         extends JpaRepository<Category, Long> {
@@ -11,14 +12,17 @@ public interface CategoryRepository
     /**
      * 顾客查询启用分类，按照ID正序。
      */
-    List<Category> findByStatusOrderByIdAsc(
+    List<Category> findByStatusOrderBySortOrderAscIdAsc(
             Integer status
     );
 
     /**
      * 商家查询全部分类，按照ID正序。
      */
-    List<Category> findAllByOrderByIdAsc();
+    List<Category> findAllByOrderBySortOrderAscIdAsc();
+
+    @Query("select coalesce(max(c.sortOrder), -1) from Category c")
+    Integer findMaxSortOrder();
 
     /**
      * 新增时判断分类名称是否存在。

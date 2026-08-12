@@ -82,14 +82,29 @@
 >
 
   <view
-    class="category-card"
+    class="category-card {{categoryDrag && categoryDrag.sourceIndex === index ? 'category-card-placeholder' : ''}}"
     wx:for="{{categories}}"
     wx:key="id"
+    data-index="{{index}}"
+    style="transform: translate3d({{item.dragX || 0}}px, {{item.dragY || 0}}px, 0);"
   >
+
+    <view
+      class="category-drag-handle"
+      data-index="{{index}}"
+      catchtouchstart="startCategoryDrag"
+      catchtouchmove="moveCategoryDrag"
+      catchtouchend="finishCategoryDrag"
+      catchtouchcancel="cancelCategoryDrag"
+    >
+      <view class="category-drag-dots">
+        <view class="category-drag-dot" wx:for="{{[1, 2, 3, 4, 5, 6]}}" wx:key="*this" />
+      </view>
+    </view>
 
     <view class="category-main">
 
-      <view>
+      <view class="category-info">
 
         <view class="category-name">
           {{item.name}}
@@ -215,4 +230,21 @@
 
 </view>
 
+</view>
+
+<view
+  class="category-drag-mirror {{categoryDragMirror.dropping ? 'category-drag-dropping' : ''}}"
+  wx:if="{{categoryDragMirror}}"
+  style="left: {{categoryDragMirror.left}}px; top: {{categoryDragMirror.top}}px; width: {{categoryDragMirror.width}}px; height: {{categoryDragMirror.height}}px;"
+>
+  <view class="category-main">
+    <view class="category-info">
+      <view class="category-name">{{categoryDragMirror.category.name}}</view>
+      <view class="category-id">分类ID：{{categoryDragMirror.category.id}}</view>
+    </view>
+    <view class="status-badge {{categoryDragMirror.category.status === 1 ? 'status-enabled' : 'status-disabled'}}">
+      {{categoryDragMirror.category.statusName}}
+    </view>
+  </view>
+  <view class="category-drag-mirror-tip">拖动到目标位置</view>
 </view>

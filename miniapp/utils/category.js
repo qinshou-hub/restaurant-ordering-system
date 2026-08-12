@@ -79,6 +79,22 @@ function downCategory(categoryId) {
   });
 }
 
+/**
+ * 商家保存分类展示顺序。
+ *
+ * PUT /api/categories/sort
+ */
+function sortCategories(categoryIds) {
+  return requestUtil.request({
+    url: '/api/categories/sort',
+    method: 'PUT',
+    needAuth: true,
+    data: {
+      categoryIds: categoryIds
+    }
+  });
+}
+
 module.exports = {
   getManageCategories:
     getManageCategories,
@@ -93,5 +109,8 @@ module.exports = {
     upCategory,
 
   downCategory:
-    downCategory
+    downCategory,
+
+  sortCategories:
+    sortCategories
 };

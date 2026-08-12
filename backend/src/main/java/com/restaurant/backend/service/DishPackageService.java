@@ -216,20 +216,16 @@ public class DishPackageService {
             }
         }
 
-        for (DishPackageOption option : existingOptions) {
-            if (!keptOptionIds.contains(option.getId())) {
-                option.setStatus(STATUS_DISABLED);
-                optionRepository.save(option);
-            }
-        }
-        for (DishPackageGroup group : existingGroups) {
-            if (!keptGroupIds.contains(group.getId())) {
-                group.setStatus(STATUS_DISABLED);
-                groupRepository.save(group);
-            }
-        }
-
+        List<DishPackageOption> removedOptions = existingOptions.stream()
+                .filter(option -> !keptOptionIds.contains(option.getId()))
+                .toList();
+        optionRepository.deleteAll(removedOptions);
         optionRepository.flush();
+
+        List<DishPackageGroup> removedGroups = existingGroups.stream()
+                .filter(group -> !keptGroupIds.contains(group.getId()))
+                .toList();
+        groupRepository.deleteAll(removedGroups);
         groupRepository.flush();
         return getManagerConfig(dishId);
     }

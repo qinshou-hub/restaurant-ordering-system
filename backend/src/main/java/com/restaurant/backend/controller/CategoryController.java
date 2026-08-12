@@ -3,6 +3,7 @@ package com.restaurant.backend.controller;
 import com.restaurant.backend.common.Result;
 import com.restaurant.backend.dto.CategoryDTO;
 import com.restaurant.backend.dto.CategoryVO;
+import com.restaurant.backend.dto.CategorySortDTO;
 import com.restaurant.backend.dto.MenuCategoryDTO;
 import com.restaurant.backend.service.CategoryService;
 import org.springframework.web.bind.annotation.*;
@@ -69,6 +70,16 @@ public class CategoryController {
                         )
         );
 
+    }
+
+    /**
+     * 商家调整分类展示顺序。
+     */
+    @PutMapping("/sort")
+    public Result<List<CategoryVO>> sort(
+            @RequestBody CategorySortDTO dto
+    ) {
+        return Result.success(categoryService.sortCategories(dto));
     }
 
     /**

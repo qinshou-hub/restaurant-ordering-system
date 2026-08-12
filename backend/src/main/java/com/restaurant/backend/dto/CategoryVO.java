@@ -17,4 +17,6 @@ public class CategoryVO {
 
     private String statusName;
 
+    private Integer sortOrder;
+
 }

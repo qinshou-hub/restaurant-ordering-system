@@ -3,12 +3,14 @@ package com.restaurant.backend.service;
 import com.restaurant.backend.common.DishType;
 import com.restaurant.backend.dto.CategoryDTO;
 import com.restaurant.backend.dto.CategoryVO;
+import com.restaurant.backend.dto.CategorySortDTO;
 import com.restaurant.backend.dto.MenuCategoryDTO;
 import com.restaurant.backend.dto.MenuDishDTO;
 import com.restaurant.backend.entity.Category;
 import com.restaurant.backend.exception.BusinessException;
 import com.restaurant.backend.repository.CategoryRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +45,7 @@ public class CategoryService {
     public List<CategoryVO> getAllCategories() {
 
         return categoryRepository
-                .findAllByOrderByIdAsc()
+                .findAllByOrderBySortOrderAscIdAsc()
                 .stream()
                 .map(this::convertVO)
                 .toList();
@@ -85,6 +87,10 @@ public class CategoryService {
          */
         category.setStatus(
                 STATUS_ENABLED
+        );
+
+        category.setSortOrder(
+                categoryRepository.findMaxSortOrder() + 1
         );
 
         Category saved =
@@ -230,6 +236,49 @@ public class CategoryService {
     }
 
     /**
+     * 保存全部分类的展示顺序。
+     *
+     * 请求必须包含当前全部分类且不能重复，避免并发新增或残缺请求
+     * 意外覆盖部分分类的位置。
+     */
+    @Transactional
+    public List<CategoryVO> sortCategories(
+            CategorySortDTO dto
+    ) {
+
+        if (dto == null || dto.getCategoryIds() == null) {
+            throw new BusinessException("分类排序参数不能为空");
+        }
+
+        List<Long> categoryIds = dto.getCategoryIds();
+        List<Category> categories = categoryRepository.findAll();
+
+        if (categoryIds.size() != categories.size()) {
+            throw new BusinessException("分类数据已变化，请刷新后重试");
+        }
+
+        java.util.Map<Long, Category> categoryMap = categories.stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        Category::getId,
+                        category -> category
+                ));
+
+        java.util.Set<Long> uniqueIds = new java.util.HashSet<>(categoryIds);
+        if (uniqueIds.size() != categoryIds.size()
+                || !uniqueIds.equals(categoryMap.keySet())) {
+            throw new BusinessException("分类排序数据无效，请刷新后重试");
+        }
+
+        for (int index = 0; index < categoryIds.size(); index++) {
+            categoryMap.get(categoryIds.get(index)).setSortOrder(index);
+        }
+
+        categoryRepository.saveAll(categories);
+
+        return getAllCategories();
+    }
+
+    /**
      * 顾客菜单。
      *
      * 只返回启用分类。
@@ -238,7 +287,7 @@ public class CategoryService {
 
         List<Category> categories =
                 categoryRepository
-                        .findByStatusOrderByIdAsc(
+                        .findByStatusOrderBySortOrderAscIdAsc(
                                 STATUS_ENABLED
                         );
 
@@ -411,6 +460,8 @@ public class CategoryService {
         vo.setStatus(
                 category.getStatus()
         );
+
+        vo.setSortOrder(category.getSortOrder());
 
         if (
                 Integer.valueOf(
