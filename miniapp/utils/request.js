@@ -11,6 +11,16 @@ function createError(message, statusCode, data) {
 function request(options) {
   const requestOptions = options || {};
 
+  if (config.CONFIG_ERROR) {
+    return Promise.reject(
+      createError(
+        config.CONFIG_ERROR,
+        0,
+        null
+      )
+    );
+  }
+
   const url = requestOptions.url;
   const method = requestOptions.method || 'GET';
   const data = requestOptions.data || {};
@@ -63,12 +73,13 @@ function request(options) {
         const statusCode = res.statusCode;
         const responseData = res.data;
 
+        // 只记录请求元数据，避免登录响应中的 Token、openid
+        // 或其他业务数据出现在开发者工具控制台。
         console.log(
           '[请求完成]',
           method,
           url,
-          statusCode,
-          responseData
+          statusCode
         );
 
         // Token无效或过期时清除本地登录状态
@@ -151,7 +162,9 @@ function request(options) {
           '[网络请求失败]',
           method,
           url,
-          error
+          error && error.errMsg
+            ? error.errMsg
+            : '未知网络错误'
         );
 
         reject(

@@ -107,6 +107,16 @@ function uploadDishImage(
   dishId,
   filePath
 ) {
+  if (config.CONFIG_ERROR) {
+    return Promise.reject(
+      createUploadError(
+        config.CONFIG_ERROR,
+        0,
+        null
+      )
+    );
+  }
+
   const token =
     wx.getStorageSync('token');
 

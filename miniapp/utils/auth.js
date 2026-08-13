@@ -185,7 +185,9 @@ function ensureLogin() {
       .catch(function (error) {
         console.warn(
           '[本地Token失效]',
-          error
+          error && error.statusCode
+            ? 'HTTP ' + error.statusCode
+            : '认证失败'
         );
 
         clearLogin();

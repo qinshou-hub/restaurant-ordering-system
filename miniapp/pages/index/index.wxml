@@ -67,10 +67,6 @@
                 </text>
             </view>
 
-            <view class="token-preview" wx:if="{{tokenPreview}}">
-                {{tokenPreview}}
-            </view>
-
             <view class="message">
                 当前状态：{{message}}
             </view>
@@ -198,8 +194,9 @@
         </view>
 
         <view class="dev-tip">
-            正式发布时关闭 DEV_MODE，
-            本页面不会显示模拟登录按钮。
+            当前环境：{{envVersion}}。
+            体验版和正式版会自动关闭模拟登录，
+            并要求配置对应的 HTTPS 后端地址。
         </view>
 
     </view>

@@ -114,15 +114,9 @@ public class WechatAuthService {
                 RestClientResponseException e
         ) {
 
-            String responseText =
-                    e.getResponseBodyAsString();
-
             log.error(
-                    "微信接口返回HTTP异常，状态码={}，响应={}",
-                    e.getStatusCode().value(),
-                    sanitizeErrorMessage(
-                            responseText
-                    )
+                    "微信接口返回HTTP异常，状态码={}",
+                    e.getStatusCode().value()
             );
 
             throw new BusinessException(
@@ -135,27 +129,19 @@ public class WechatAuthService {
             Throwable rootCause =
                     findRootCause(e);
 
-            String safeMessage =
-                    sanitizeErrorMessage(
-                            rootCause.getMessage()
-                    );
-
             log.error(
-                    "调用微信登录接口失败，异常类型={}，根因类型={}，根因信息={}",
+                    "调用微信登录接口失败，异常类型={}，根因类型={}",
                     e.getClass().getName(),
                     rootCause
                             .getClass()
-                            .getName(),
-                    safeMessage
+                            .getName()
             );
 
             throw new BusinessException(
                     "调用微信登录接口失败："
                             + rootCause
-                            .getClass()
-                            .getSimpleName()
-                            + "："
-                            + safeMessage
+                                    .getClass()
+                                    .getSimpleName()
             );
 
         }
@@ -185,10 +171,7 @@ public class WechatAuthService {
         } catch (JsonSyntaxException e) {
 
             log.error(
-                    "微信登录响应不是有效JSON，响应内容={}",
-                    sanitizeErrorMessage(
-                            responseBody
-                    )
+                    "微信登录响应不是有效JSON"
             );
 
             throw new BusinessException(
@@ -250,10 +233,7 @@ public class WechatAuthService {
         ) {
 
             log.error(
-                    "微信登录响应没有openid，响应内容={}",
-                    sanitizeErrorMessage(
-                            responseBody
-                    )
+                    "微信登录响应没有openid"
             );
 
             throw new BusinessException(
@@ -320,76 +300,6 @@ public class WechatAuthService {
         }
 
         return current;
-
-    }
-
-    /**
-     * 清理错误信息，防止AppSecret进入日志。
-     */
-    private String sanitizeErrorMessage(
-            String message
-    ) {
-
-        if (
-                message == null
-                        ||
-                        message.isBlank()
-        ) {
-
-            return "无详细错误信息";
-
-        }
-
-        String safeMessage = message;
-
-        if (
-                appSecret != null
-                        &&
-                        !appSecret.isBlank()
-        ) {
-
-            safeMessage =
-                    safeMessage.replace(
-                            appSecret,
-                            "***"
-                    );
-
-        }
-
-        return limitText(
-                safeMessage
-        );
-
-    }
-
-    /**
-     * 限制日志长度。
-     */
-    private String limitText(
-            String text
-    ) {
-
-        if (text == null) {
-
-            return "";
-
-        }
-
-        int maxLength = 500;
-
-        if (
-                text.length()
-                        <= maxLength
-        ) {
-
-            return text;
-
-        }
-
-        return text.substring(
-                0,
-                maxLength
-        ) + "...";
 
     }
 

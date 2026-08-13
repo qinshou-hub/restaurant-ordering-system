@@ -14,6 +14,9 @@ Page({
     devMode:
       config.DEV_MODE,
 
+    envVersion:
+      config.ENV_VERSION,
+
     /*
      * 是否显示开发测试面板。
      */
@@ -23,7 +26,6 @@ Page({
     message: '正在初始化……',
 
     tokenStatus: '未保存',
-    tokenPreview: '',
 
     user: null,
 
@@ -87,7 +89,8 @@ Page({
       .then(function (user) {
         console.log(
           '[启动登录验证成功]',
-          user
+          '用户ID=' + String(user && user.id || ''),
+          '角色=' + String(user && user.role || '')
         );
 
         that.setData({
@@ -102,7 +105,7 @@ Page({
       .catch(function (error) {
         console.error(
           '[启动流程停止]',
-          error
+          summarizeError(error)
         );
 
         /*
@@ -182,10 +185,9 @@ Page({
 
     auth
       .wxLogin()
-      .then(function (loginData) {
+      .then(function () {
         console.log(
-          '[真实微信登录成功]',
-          loginData
+          '[真实微信登录成功]'
         );
 
         that.refreshLocalState();
@@ -200,7 +202,8 @@ Page({
       .then(function (user) {
         console.log(
           '[真实微信身份验证成功]',
-          user
+          '用户ID=' + String(user && user.id || ''),
+          '角色=' + String(user && user.role || '')
         );
 
         that.setData({
@@ -214,7 +217,7 @@ Page({
       .catch(function (error) {
         console.error(
           '[真实微信登录失败]',
-          error
+          summarizeError(error)
         );
 
         const message =
@@ -268,12 +271,11 @@ Page({
     });
 
     loginFunction()
-      .then(function (loginData) {
+      .then(function () {
         console.log(
           '[' +
           roleLabel +
-          '模拟登录成功]',
-          loginData
+          '模拟登录成功]'
         );
 
         that.refreshLocalState();
@@ -304,7 +306,7 @@ Page({
           '[' +
           roleLabel +
           '登录失败]',
-          error
+          summarizeError(error)
         );
 
         const message =
@@ -550,36 +552,37 @@ Page({
     this.setData({
       tokenStatus:
         token
-          ? '已保存'
+          ? '已保存（内容已隐藏）'
           : '未保存',
-
-      tokenPreview:
-        token
-          ? this.maskToken(token)
-          : '',
 
       entryContext: entryContext
     });
-  },
-
-  /**
-   * 隐藏Token中间部分。
-   */
-  maskToken: function (token) {
-    if (!token) {
-      return '';
-    }
-
-    if (token.length <= 35) {
-      return token;
-    }
-
-    return (
-      token.substring(0, 22) +
-      '......' +
-      token.substring(
-        token.length - 10
-      )
-    );
   }
 });
+
+/**
+ * 控制台只输出排障所需的非敏感错误摘要。
+ */
+function summarizeError(error) {
+  if (!error) {
+    return '未知错误';
+  }
+
+  const parts = [];
+
+  if (error.code) {
+    parts.push('code=' + String(error.code));
+  }
+
+  if (error.statusCode) {
+    parts.push('HTTP=' + String(error.statusCode));
+  }
+
+  if (error.message) {
+    parts.push('message=' + String(error.message));
+  }
+
+  return parts.length
+    ? parts.join(', ')
+    : '请求失败';
+}

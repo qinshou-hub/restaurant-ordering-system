@@ -72,7 +72,7 @@ public class OrderController {
         );
     }
 
-    //顾客根据订单标识查询订单
+    //商家根据订单标识查询订单
     @GetMapping("/code/{orderCode}")
     public OrderVO getByCode(
             @PathVariable String orderCode
@@ -82,7 +82,7 @@ public class OrderController {
 
     }
 
-    //顾客查询最近订单
+    //商家查询全局最近订单
     @GetMapping("/recent")
     public List<OrderVO> recent(){
 

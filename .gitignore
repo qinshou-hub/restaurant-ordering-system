@@ -21,6 +21,25 @@ uploads/
 .env.*
 !.env.example
 
+# Database and file backups
+backups/
+*.sql.gz
+*.dump
+*.bak
+
+# Certificates and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Runtime secrets and local-only configuration
+secrets/
+application-local.yaml
+application-secrets.yaml
+
 # WeChat Developer Tools private/local config
 miniapp/project.private.config.json
 

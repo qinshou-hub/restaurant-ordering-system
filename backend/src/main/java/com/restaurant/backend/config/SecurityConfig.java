@@ -1,6 +1,7 @@
 package com.restaurant.backend.config;
 
 import com.restaurant.backend.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -100,14 +101,28 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth ->
                         auth
 
+                                // 允许 Spring MVC 完成内部错误分发；
+                                // 业务接口本身仍由下方规则控制。
+                                .dispatcherTypeMatchers(
+                                        DispatcherType.ERROR
+                                )
+                                .permitAll()
+
                                 /*
                                  * 公开接口
                                  */
 
-                                //开发模拟登录和真实微信登录
+                                // 开发模拟登录仅在 dev 配置下注册；
+                                // prod 中即使安全规则存在，也没有对应 Controller。
                                 .requestMatchers(
                                         HttpMethod.POST,
-                                        "/api/users/mock-login",
+                                        "/api/users/mock-login"
+                                )
+                                .permitAll()
+
+                                //真实微信登录
+                                .requestMatchers(
+                                        HttpMethod.POST,
                                         "/api/users/wx-login"
                                 )
                                 .permitAll()
@@ -210,11 +225,12 @@ public class SecurityConfig {
                                         "ADMIN"
                                 )
 
-                                //商家根据状态、订单编号查询
+                                //商家根据状态、订单编号查询和查看最近订单
                                 .requestMatchers(
                                         HttpMethod.GET,
                                         "/api/orders/status/**",
-                                        "/api/orders/code/**"
+                                        "/api/orders/code/**",
+                                        "/api/orders/recent"
                                 )
                                 .hasAnyRole(
                                         "MERCHANT",
@@ -397,13 +413,9 @@ public class SecurityConfig {
                                         "ADMIN"
                                 )
 
-                                /*
-                                 * 暂未分类的接口继续放行
-                                 */
-
-
+                                // 未明确列出的接口一律拒绝，防止新增路由意外公开。
                                 .anyRequest()
-                                .permitAll()
+                                .denyAll()
                 )
 
                 // JWT过滤器放在用户名密码过滤器之前

@@ -1,0 +1,33 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      # 生产环境只校验人工迁移后的结构，禁止 Hibernate 自动改表。
+      ddl-auto: validate
+    show-sql: false
+
+jwt:
+  secret: ${JWT_SECRET}
+
+wechat:
+  miniapp:
+    app-id: ${WECHAT_MINIAPP_APP_ID}
+    app-secret: ${WECHAT_MINIAPP_APP_SECRET}
+
+restaurant:
+  storage:
+    dish-image:
+      root-directory: ${DISH_IMAGE_UPLOAD_DIR}
+
+app:
+  auth:
+    mock-login-enabled: false
