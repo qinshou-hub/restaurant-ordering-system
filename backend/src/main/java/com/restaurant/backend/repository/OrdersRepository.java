@@ -42,4 +42,9 @@ public interface OrdersRepository
             Long userId
     );
 
+    Optional<Orders> findByUser_IdAndClientRequestId(
+            Long userId,
+            String clientRequestId
+    );
+
 }

@@ -10,7 +10,13 @@ import java.util.List;
 
 @Data
 @Entity
-@Table(name = "orders")
+@Table(
+        name = "orders",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_orders_user_client_request",
+                columnNames = {"user_id", "client_request_id"}
+        )
+)
 public class Orders {
 
 
@@ -18,6 +24,9 @@ public class Orders {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "client_request_id", length = 64)
+    private String clientRequestId;
 
 
     //订单总金额

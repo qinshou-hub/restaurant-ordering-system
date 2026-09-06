@@ -9,6 +9,8 @@ import java.util.List;
 @Data
 public class OrderDTO {
 
+    private String clientRequestId;
+
     private List<OrderItemDTO> items;
 
     private String remark;

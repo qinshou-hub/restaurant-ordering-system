@@ -9,6 +9,46 @@ const restaurantConfigApi =
 const cart =
   require('../../utils/cart');
 
+const PENDING_ORDER_REQUEST_KEY =
+  'pendingOrderRequest';
+
+function createClientRequestId() {
+  const template =
+    'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx';
+  return template.replace(/[xy]/g, function (character) {
+    const random = Math.floor(Math.random() * 16);
+    const value = character === 'x'
+      ? random
+      : (random & 3) | 8;
+    return value.toString(16);
+  });
+}
+
+function checkoutFingerprint(checkoutData) {
+  const data = checkoutData || {};
+  return JSON.stringify({
+    items: data.items || [],
+    tableCode: data.tableInfo && data.tableInfo.tableCode
+      ? String(data.tableInfo.tableCode)
+      : ''
+  });
+}
+
+function resolveClientRequestId(checkoutData) {
+  const fingerprint = checkoutFingerprint(checkoutData);
+  const pending = wx.getStorageSync(PENDING_ORDER_REQUEST_KEY);
+  if (pending && pending.fingerprint === fingerprint
+      && pending.clientRequestId) {
+    return pending.clientRequestId;
+  }
+  const clientRequestId = createClientRequestId();
+  wx.setStorageSync(PENDING_ORDER_REQUEST_KEY, {
+    fingerprint: fingerprint,
+    clientRequestId: clientRequestId
+  });
+  return clientRequestId;
+}
+
 Page({
   data: {
     checkoutData: {
@@ -50,7 +90,9 @@ Page({
 
     remark: '',
 
-    submitting: false
+    submitting: false,
+
+    clientRequestId: ''
   },
 
   /**
@@ -105,7 +147,10 @@ Page({
       tableInfo:
         hasTable
           ? tableInfo
-          : null
+          : null,
+
+      clientRequestId:
+        resolveClientRequestId(checkoutData)
     });
 
     console.log(
@@ -600,6 +645,8 @@ Page({
     }
 
     const requestData = {
+      clientRequestId:
+        that.data.clientRequestId,
       orderType:
         orderType,
       remark:
@@ -645,6 +692,10 @@ Page({
 
         wx.removeStorageSync(
           'checkoutData'
+        );
+
+        wx.removeStorageSync(
+          PENDING_ORDER_REQUEST_KEY
         );
 
         const orderId =

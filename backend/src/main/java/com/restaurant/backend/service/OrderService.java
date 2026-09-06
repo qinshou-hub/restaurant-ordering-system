@@ -42,6 +42,10 @@ import java.math.BigDecimal;
 @Service
 public class OrderService {
 
+    private static final int MAX_ORDER_ITEMS = 100;
+    private static final int MAX_ITEM_QUANTITY = 99;
+    private static final int MAX_CLIENT_REQUEST_ID_LENGTH = 64;
+
 
     private final OrdersRepository ordersRepository;
 
@@ -98,13 +102,7 @@ public class OrderService {
             Long userId
     ){
 
-        //校验订单类型
-        validateOrderType(dto);
-
-        //校验商家配置
-        validateRestaurantMode(dto);
-
-        Orders order = new Orders();
+        String clientRequestId = validateClientRequestId(dto);
 
         //用户
         if(userId == null){
@@ -117,7 +115,7 @@ public class OrderService {
 
 
         User user =
-                userRepository.findById(userId)
+                userRepository.findByIdForOrderCreation(userId)
                         .orElseThrow(
                                 () -> new BusinessException(
                                         "用户不存在"
@@ -125,7 +123,21 @@ public class OrderService {
                         );
 
 
+        Orders existingOrder = ordersRepository
+                .findByUser_IdAndClientRequestId(userId, clientRequestId)
+                .orElse(null);
+        if (existingOrder != null) {
+            return convertVO(existingOrder);
+        }
+
+        // Only a new request needs current business-rule validation.
+        validateOrderType(dto);
+        validateRestaurantMode(dto);
+
+        Orders order = new Orders();
+
         order.setUser(user);
+        order.setClientRequestId(clientRequestId);
 
         //订单类型
         order.setOrderType(
@@ -348,6 +360,10 @@ public class OrderService {
 
         }
 
+        if (items.size() > MAX_ORDER_ITEMS) {
+            throw new BusinessException("订单菜品种类不能超过100项");
+        }
+
         for (OrderItemDTO item : items) {
 
             if (
@@ -365,10 +381,11 @@ public class OrderService {
             Integer quantity =
                     item.getQuantity();
 
-            if (quantity == null || quantity <= 0) {
+            if (quantity == null || quantity <= 0
+                    || quantity > MAX_ITEM_QUANTITY) {
 
                 throw new BusinessException(
-                        "菜品数量必须大于0"
+                        "菜品数量必须在1至99之间"
                 );
 
             }
@@ -399,6 +416,22 @@ public class OrderService {
 
         return items;
 
+    }
+
+    private String validateClientRequestId(OrderDTO dto) {
+        if (dto == null) {
+            throw new BusinessException("订单参数不能为空");
+        }
+        String requestId = dto.getClientRequestId();
+        if (requestId == null || requestId.isBlank()) {
+            throw new BusinessException("订单请求编号不能为空，请刷新后重试");
+        }
+        requestId = requestId.trim();
+        if (requestId.length() > MAX_CLIENT_REQUEST_ID_LENGTH
+                || !requestId.matches("^[A-Za-z0-9_-]+$")) {
+            throw new BusinessException("订单请求编号格式不正确，请刷新后重试");
+        }
+        return requestId;
     }
 
     private List<OrderItemOption> buildPackageSnapshots(
