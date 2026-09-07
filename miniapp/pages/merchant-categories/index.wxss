@@ -288,6 +288,20 @@
     background: #fafafa;
     font-size: 28rpx;
   }
+
+  .category-name-input {
+    width: 100%;
+    height: 132rpx;
+    padding: 16rpx 22rpx;
+    line-height: 42rpx;
+  }
+
+  .field-count {
+    margin-top: 10rpx;
+    text-align: right;
+    font-size: 22rpx;
+    color: #999999;
+  }
   
   .form-tip {
     padding: 18rpx;

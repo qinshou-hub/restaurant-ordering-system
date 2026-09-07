@@ -4,6 +4,9 @@ const auth =
 const categoryApi =
   require('../../utils/category');
 
+const categoryNameUtil =
+  require('../../utils/category-name');
+
 Page({
   data: {
     loading: false,
@@ -22,6 +25,7 @@ Page({
     formData: {
       name: ''
     },
+    categoryNameWidth: 0,
 
     submitting: false,
 
@@ -198,7 +202,8 @@ Page({
 
       formData: {
         name: ''
-      }
+      },
+      categoryNameWidth: 0
     });
   },
 
@@ -245,7 +250,11 @@ Page({
 
       formData: {
         name: category.name || ''
-      }
+      },
+      categoryNameWidth:
+        categoryNameUtil.measureWidth(
+          category.name
+        )
     });
   },
 
@@ -263,7 +272,8 @@ Page({
 
       formData: {
         name: ''
-      }
+      },
+      categoryNameWidth: 0
     });
   },
 
@@ -278,10 +288,24 @@ Page({
    * 输入分类名称。
    */
   inputName: function (event) {
+    const inputValue = String(
+      event.detail.value || ''
+    );
+    const limitedValue =
+      categoryNameUtil.limitInput(
+        inputValue
+      );
+
     this.setData({
       'formData.name':
-        event.detail.value
+        limitedValue,
+      categoryNameWidth:
+        categoryNameUtil.measureWidth(
+          limitedValue
+        )
     });
+
+    return limitedValue;
   },
 
   /**
@@ -301,6 +325,32 @@ Page({
     if (!name) {
       wx.showToast({
         title: '请输入分类名称',
+        icon: 'none'
+      });
+
+      return;
+    }
+
+    if (
+      categoryNameUtil.measureWidth(name) >
+        categoryNameUtil.MAX_WIDTH_UNITS
+    ) {
+      wx.showToast({
+        title:
+          '名称最多相当于8个汉字',
+        icon: 'none'
+      });
+
+      return;
+    }
+
+    if (
+      !categoryNameUtil
+        .hasValidManualLines(name)
+    ) {
+      wx.showToast({
+        title:
+          '手动换行最多两行且每行不能为空',
         icon: 'none'
       });
 
@@ -344,7 +394,8 @@ Page({
 
           formData: {
             name: ''
-          }
+          },
+          categoryNameWidth: 0
         });
 
         wx.showToast({

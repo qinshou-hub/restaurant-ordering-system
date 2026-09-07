@@ -27,11 +27,15 @@
     "list": [
       {
         "pagePath": "pages/menu/index",
-        "text": "点餐"
+        "text": "点餐",
+        "iconPath": "images/tabbar/menu.png",
+        "selectedIconPath": "images/tabbar/menu-active.png"
       },
       {
         "pagePath": "pages/orders/index",
-        "text": "我的订单"
+        "text": "我的订单",
+        "iconPath": "images/tabbar/orders.png",
+        "selectedIconPath": "images/tabbar/orders-active.png"
       }
     ]
   },

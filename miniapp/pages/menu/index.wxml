@@ -25,89 +25,82 @@
     <view class="menu-container" wx:else>
 
         <!-- 左侧分类 -->
-        <scroll-view class="category-list" scroll-y>
-            <view wx:for="{{categories}}" wx:key="id" class="category-item {{activeIndex === index ? 'category-active' : ''}}" data-index="{{index}}" bindtap="selectCategory">
-                {{item.name}}
+        <scroll-view class="category-list" scroll-y scroll-with-animation scroll-into-view="{{categoryNavIntoView}}">
+            <view wx:for="{{categories}}" wx:key="id" id="nav-category-{{item.id}}" class="category-item {{activeIndex === index ? 'category-active' : ''}}" data-index="{{index}}" bindtap="selectCategory">
+                <view class="category-name">
+                    <text class="category-name-line">{{item.displayNameLines[0]}}</text>
+                    <text wx:if="{{item.displayNameLines.length > 1}}" class="category-name-line">{{item.displayNameLines[1]}}</text>
+                </view>
             </view>
         </scroll-view>
 
-        <!-- 右侧菜品 -->
-        <scroll-view class="dish-list" scroll-y>
-
-            <view class="empty-dishes" wx:if="{{activeDishes.length === 0}}">
-                当前分类暂无菜品
-            </view>
-
+        <!-- 右侧全部分类和菜品 -->
+        <scroll-view class="dish-list" scroll-y scroll-with-animation scroll-into-view="{{dishScrollIntoView}}" bindscroll="handleDishScroll">
             <view
-                wx:for="{{activeDishes}}"
+                wx:for="{{categories}}"
                 wx:key="id"
-                class="dish-card"
-                data-id="{{item.id}}"
-                bindtap="openDishDetail"
+                wx:for-item="category"
+                wx:for-index="categoryIndex"
+                id="category-section-{{category.id}}"
+                class="category-section"
             >
-
-                <!-- 菜品图片 -->
-                <view class="dish-image-box">
-
-                    <image
-                        wx:if="{{item.imageUrl}}"
-                        class="dish-image"
-                        src="{{item.imageUrl}}"
-                        mode="aspectFill"
-                        data-dish-id="{{item.id}}"
-                        data-dish-name="{{item.name}}"
-                        data-image-url="{{item.imageUrl}}"
-                        binderror="onDishImageError"
-                    />
-
-                    <view wx:else class="image-placeholder">
-                        暂无图片
-                    </view>
-
+                <view class="category-section-title">
+                    <view class="category-title-mark"></view>
+                    <text>{{category.name}}</text>
                 </view>
 
-                <!-- 菜品信息 -->
-                <view class="dish-info">
-
-                    <view class="dish-name">
-                        {{item.name}}
-                    </view>
-
-                    <view class="dish-description">
-                        {{item.description || '暂无菜品描述'}}
-                    </view>
-
-                    <view class="dish-bottom">
-
-                        <view class="dish-price">
-                            ¥{{item.price}}
-                        </view>
-
-                        <!-- 数量选择器 -->
-                        <view class="quantity-control">
-
-                            <view class="quantity-button minus-button" wx:if="{{item.quantity > 0}}" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" catchtap="subtractDish">
-                                −
-                            </view>
-
-                            <view class="quantity-text" wx:if="{{item.quantity > 0}}">
-                                {{item.quantity}}
-                            </view>
-
-                            <view class="package-select-button" wx:if="{{item.dishType === 'PACKAGE' && item.quantity <= 0}}" data-category-index="{{activeIndex}}" data-dish-index="{{index}}" catchtap="addDish">选套餐</view>
-                            <view class="quantity-button plus-button" wx:else data-category-index="{{activeIndex}}" data-dish-index="{{index}}" catchtap="addDish">+</view>
-
-                        </view>
-
-                    </view>
-
+                <view class="empty-dishes" wx:if="{{category.dishes.length === 0}}">
+                    当前分类暂无可用菜品
                 </view>
 
+                <view class="category-dishes" wx:else>
+                    <view
+                        wx:for="{{category.dishes}}"
+                        wx:key="id"
+                        wx:for-item="dish"
+                        wx:for-index="dishIndex"
+                        class="dish-card"
+                        data-id="{{dish.id}}"
+                        bindtap="openDishDetail"
+                    >
+                        <view class="dish-image-box">
+                            <image
+                                wx:if="{{dish.imageUrl}}"
+                                class="dish-image"
+                                src="{{dish.imageUrl}}"
+                                mode="aspectFill"
+                                lazy-load
+                                data-dish-id="{{dish.id}}"
+                                data-dish-name="{{dish.name}}"
+                                data-image-url="{{dish.imageUrl}}"
+                                binderror="onDishImageError"
+                            />
+
+                            <view wx:else class="image-placeholder">
+                                暂无图片
+                            </view>
+                        </view>
+
+                        <view class="dish-info">
+                            <view class="dish-name">{{dish.name}}</view>
+                            <view class="dish-description">{{dish.description || '暂无菜品描述'}}</view>
+
+                            <view class="dish-bottom">
+                                <view class="dish-price">¥{{dish.price}}</view>
+
+                                <view class="quantity-control">
+                                    <view class="quantity-button minus-button" wx:if="{{dish.quantity > 0}}" data-category-index="{{categoryIndex}}" data-dish-index="{{dishIndex}}" catchtap="subtractDish">−</view>
+                                    <view class="quantity-text" wx:if="{{dish.quantity > 0}}">{{dish.quantity}}</view>
+                                    <view class="package-select-button" wx:if="{{dish.dishType === 'PACKAGE' && dish.quantity <= 0}}" data-category-index="{{categoryIndex}}" data-dish-index="{{dishIndex}}" catchtap="addDish">选套餐</view>
+                                    <view class="quantity-button plus-button" wx:else data-category-index="{{categoryIndex}}" data-dish-index="{{dishIndex}}" catchtap="addDish">+</view>
+                                </view>
+                            </view>
+                        </view>
+                    </view>
+                </view>
             </view>
 
-            <!-- 防止最后一条菜品被底部购物车遮挡 -->
-            <view class="bottom-placeholder"></view>
-
+            <view class="bottom-placeholder" style="height: {{bottomSpacerHeight}}px;"></view>
         </scroll-view>
 
     </view>

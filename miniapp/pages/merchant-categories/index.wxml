@@ -190,18 +190,22 @@
         分类名称
       </view>
 
-      <input
-        class="field-input"
-        placeholder="例如：饮品"
-        maxlength="50"
+      <textarea
+        class="field-input category-name-input"
+        placeholder="例如：招牌菜，支持手动换行"
+        maxlength="32"
         value="{{formData.name}}"
         bindinput="inputName"
-      />
+      ></textarea>
+
+      <view class="field-count">
+        显示宽度 {{categoryNameWidth}}/16
+      </view>
 
     </view>
 
     <view class="form-tip">
-      新增分类默认启用。修改名称不会改变分类状态。
+      名称最多相当于8个汉字或16个英文字母，可按回车手动分成两行；手动换行时每行最多相当于4个汉字。新增分类默认启用，修改名称不会改变分类状态。
     </view>
 
     <view class="form-actions">

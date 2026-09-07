@@ -15,6 +15,9 @@ const cart =
 const imageUtil =
   require('../../utils/image');
 
+const categoryNameUtil =
+  require('../../utils/category-name');
+
 Page({
   data: {
     // 页面状态
@@ -27,8 +30,12 @@ Page({
     // 当前选中的分类下标
     activeIndex: 0,
 
-    // 当前分类显示的菜品
-    activeDishes: [],
+    // 左右分类联动锚点
+    dishScrollIntoView: '',
+    categoryNavIntoView: '',
+
+    // 让最后一个分类也能滚动到右侧顶部
+    bottomSpacerHeight: 0,
 
     // 购物车数据
     cartItems: [],
@@ -64,7 +71,18 @@ Page({
    * 页面加载
    */
   onLoad: function () {
+    this.categorySectionOffsets = [];
+    this.latestDishScrollTop = 0;
+    this.dishScrollTimer = null;
+
     // 菜单统一在onShow加载，避免首次进入重复请求。
+  },
+
+  onUnload: function () {
+    if (this.dishScrollTimer) {
+      clearTimeout(this.dishScrollTimer);
+      this.dishScrollTimer = null;
+    }
   },
 
   /**
@@ -365,18 +383,8 @@ Page({
         }
       );
 
-    const activeCategory =
-      categories[this.data.activeIndex];
-
-    const activeDishes =
-      activeCategory &&
-        Array.isArray(activeCategory.dishes)
-        ? activeCategory.dishes
-        : [];
-
     this.setData({
       categories: categories,
-      activeDishes: activeDishes,
       cartItems: [],
       totalCount: 0,
       totalPrice: '0.00',
@@ -457,7 +465,12 @@ Page({
             );
 
             return Object.assign({}, category, {
-              dishes: normalizedDishes
+              dishes: normalizedDishes,
+              displayNameLines:
+                categoryNameUtil
+                  .splitDisplayLines(
+                    category.name
+                  )
             });
           }
         );
@@ -489,23 +502,17 @@ Page({
           activeIndex = 0;
         }
 
-        const activeCategory =
-          normalizedCategories[
-            activeIndex
-          ];
-
-        const activeDishes =
-          activeCategory &&
-            Array.isArray(activeCategory.dishes)
-            ? activeCategory.dishes
-            : [];
-
         that.setData({
           loading: false,
           errorMessage: '',
           categories: normalizedCategories,
           activeIndex: activeIndex,
-          activeDishes: activeDishes,
+          dishScrollIntoView: '',
+          categoryNavIntoView:
+            normalizedCategories[activeIndex]
+              ? 'nav-category-' + normalizedCategories[activeIndex].id
+              : '',
+          bottomSpacerHeight: 0,
 
           cartItems:
             cartSummary.items,
@@ -514,6 +521,12 @@ Page({
           totalPrice:
             cartSummary.totalPrice,
           cartVisible: false
+        }, function () {
+          that.measureCategorySections(
+            function () {
+              that.scrollToCategory(activeIndex);
+            }
+          );
         });
 
         normalizedCategories.forEach(
@@ -539,12 +552,6 @@ Page({
 
                     updates[categoryPath] = displayUrl;
 
-                    if (categoryIndex === that.data.activeIndex) {
-                      updates[
-                        'activeDishes[' + dishIndex + '].imageUrl'
-                      ] = displayUrl;
-                    }
-
                     that.setData(updates);
                   });
               }
@@ -568,7 +575,9 @@ Page({
           errorMessage: message,
           categories: [],
           activeIndex: 0,
-          activeDishes: [],
+          dishScrollIntoView: '',
+          categoryNavIntoView: '',
+          bottomSpacerHeight: 0,
           cartItems:
             cartSummary.items,
           totalCount:
@@ -609,18 +618,146 @@ Page({
       return;
     }
 
-    const selectedCategory = categories[index];
+    this.scrollToCategory(index);
+  },
 
-    const dishes =
-      selectedCategory &&
-        Array.isArray(selectedCategory.dishes)
-        ? selectedCategory.dishes
-        : [];
+  /**
+   * 平滑滚动到指定分类。
+   *
+   * 先清空锚点，确保连续点击同一个分类时也能重新定位。
+   */
+  scrollToCategory: function (index) {
+    const category = this.data.categories[index];
+    if (!category) {
+      return;
+    }
+
+    const targetId =
+      'category-section-' + category.id;
 
     this.setData({
       activeIndex: index,
-      activeDishes: dishes
+      categoryNavIntoView:
+        'nav-category-' + category.id,
+      dishScrollIntoView: ''
+    }, function () {
+      this.setData({
+        dishScrollIntoView: targetId
+      });
     });
+  },
+
+  /**
+   * 测量所有分类在右侧滚动区域中的绝对位置。
+   * 同时补足底部空间，让最后一个分类标题也能顶格显示。
+   */
+  measureCategorySections: function (callback) {
+    const that = this;
+
+    wx.nextTick(function () {
+      const query = wx.createSelectorQuery();
+
+      query.select('.dish-list').boundingClientRect();
+      query.select('.dish-list').scrollOffset();
+      query.selectAll('.category-section').boundingClientRect();
+      query.exec(function (result) {
+        const containerRect = result && result[0];
+        const scrollOffset = result && result[1];
+        const sectionRects = result && result[2];
+
+        if (
+          !containerRect ||
+          !Array.isArray(sectionRects) ||
+          sectionRects.length === 0
+        ) {
+          that.categorySectionOffsets = [];
+          if (typeof callback === 'function') {
+            callback();
+          }
+          return;
+        }
+
+        const scrollTop =
+          scrollOffset && Number(scrollOffset.scrollTop)
+            ? Number(scrollOffset.scrollTop)
+            : 0;
+
+        that.categorySectionOffsets = sectionRects.map(
+          function (rect) {
+            return rect.top - containerRect.top + scrollTop;
+          }
+        );
+
+        const lastRect =
+          sectionRects[sectionRects.length - 1];
+        const bottomSpacerHeight = Math.max(
+          0,
+          Math.ceil(containerRect.height - lastRect.height)
+        );
+
+        that.setData({
+          bottomSpacerHeight: bottomSpacerHeight
+        }, function () {
+          if (typeof callback === 'function') {
+            callback();
+          }
+        });
+      });
+    });
+  },
+
+  /**
+   * 用户手动滚动右侧菜单时，同步左侧分类高亮。
+   */
+  handleDishScroll: function (event) {
+    this.latestDishScrollTop = Number(
+      event.detail && event.detail.scrollTop
+    ) || 0;
+
+    if (this.dishScrollTimer) {
+      return;
+    }
+
+    this.dishScrollTimer = setTimeout(
+      function () {
+        this.dishScrollTimer = null;
+
+        const offsets =
+          this.categorySectionOffsets || [];
+        if (offsets.length === 0) {
+          return;
+        }
+
+        const position =
+          this.latestDishScrollTop + 8;
+        let activeIndex = 0;
+
+        for (let index = 0; index < offsets.length; index += 1) {
+          if (position >= offsets[index]) {
+            activeIndex = index;
+          } else {
+            break;
+          }
+        }
+
+        if (activeIndex === this.data.activeIndex) {
+          return;
+        }
+
+        const category =
+          this.data.categories[activeIndex];
+        if (!category) {
+          return;
+        }
+
+        this.setData({
+          activeIndex: activeIndex,
+          categoryNavIntoView:
+            'nav-category-' + category.id
+        });
+      }.bind(this),
+      50
+    );
   },
 
   /**
@@ -872,14 +1009,6 @@ Page({
         }
       );
 
-    const activeCategory =
-      categories[this.data.activeIndex];
-    const activeDishes =
-      activeCategory &&
-      Array.isArray(activeCategory.dishes)
-        ? activeCategory.dishes
-        : [];
-
     const cartItems =
       summary.items.map(
         function (item) {
@@ -930,7 +1059,6 @@ Page({
 
     this.setData({
       categories: categories,
-      activeDishes: activeDishes,
       cartItems: cartItems,
       totalCount: summary.totalCount,
       totalPrice: summary.totalPrice,
@@ -1220,18 +1348,8 @@ Page({
             }
           );
 
-        const activeCategory =
-          categories[that.data.activeIndex];
-
-        const activeDishes =
-          activeCategory &&
-            Array.isArray(activeCategory.dishes)
-            ? activeCategory.dishes
-            : [];
-
         that.setData({
           categories: categories,
-          activeDishes: activeDishes,
           cartItems: [],
           totalCount: 0,
           totalPrice: '0.00',

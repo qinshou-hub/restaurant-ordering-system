@@ -29,18 +29,36 @@
 }
 
 .category-list {
-  width: 190rpx;
+  flex-shrink: 0;
+  width: 150rpx;
   height: 100%;
   background: #eeeeee;
 }
 
 .category-item {
+  display: flex;
+  min-height: 104rpx;
   box-sizing: border-box;
-  padding: 34rpx 18rpx;
+  align-items: center;
+  justify-content: center;
+  padding: 12rpx 10rpx;
   font-size: 28rpx;
+  line-height: 38rpx;
   text-align: center;
   color: #555555;
   border-left: 8rpx solid transparent;
+}
+
+.category-name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.category-name-line {
+  display: block;
+  white-space: nowrap;
 }
 
 .category-active {
@@ -54,14 +72,50 @@
   flex: 1;
   height: 100%;
   box-sizing: border-box;
-  padding: 24rpx;
+  padding: 20rpx 18rpx 0;
+  background: #f5f6f8;
+}
+
+.category-section {
+  overflow: hidden;
+  box-sizing: border-box;
+  margin-bottom: 24rpx;
+  border: 2rpx solid #9fdfb8;
+  border-radius: 18rpx;
   background: #ffffff;
+  box-shadow: 0 5rpx 16rpx rgba(7, 193, 96, 0.08);
+}
+
+.category-section-title {
+  display: flex;
+  min-height: 76rpx;
+  box-sizing: border-box;
+  align-items: center;
+  padding: 16rpx 22rpx;
+  border-bottom: 1rpx solid #dcefe3;
+  background: #effbf4;
+  color: #1f3d2b;
+  font-size: 32rpx;
+  font-weight: bold;
+}
+
+.category-title-mark {
+  width: 8rpx;
+  height: 34rpx;
+  margin-right: 14rpx;
+  border-radius: 4rpx;
+  background: #07c160;
 }
 
 .dish-card {
   display: flex;
+  margin: 0 20rpx;
   padding: 24rpx 0;
   border-bottom: 1rpx solid #eeeeee;
+}
+
+.category-dishes .dish-card:last-child {
+  border-bottom: 0;
 }
 
 .dish-image-box {
@@ -169,14 +223,14 @@
 }
 
 .empty-dishes {
-  padding-top: 100rpx;
+  padding: 46rpx 24rpx;
   text-align: center;
   font-size: 28rpx;
   color: #999999;
 }
 
 .bottom-placeholder {
-  height: 50rpx;
+  width: 100%;
 }
 
 /* 底部购物车栏 */
