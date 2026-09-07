@@ -682,11 +682,30 @@ Page({
             ? Number(scrollOffset.scrollTop)
             : 0;
 
-        that.categorySectionOffsets = sectionRects.map(
+        const absoluteOffsets = sectionRects.map(
           function (rect) {
             return rect.top - containerRect.top + scrollTop;
           }
         );
+
+        /*
+         * dish-list自身有顶部内边距。
+         * scroll-into-view会把分类滚到内容区顶部，
+         * 因此联动阈值也必须扣除相同的顶部偏移，
+         * 否则会把已经顶格的分类误判成前一个分类。
+         */
+        const contentTopOffset =
+          absoluteOffsets[0] || 0;
+
+        that.categorySectionOffsets =
+          absoluteOffsets.map(
+            function (offset) {
+              return Math.max(
+                0,
+                offset - contentTopOffset
+              );
+            }
+          );
 
         const lastRect =
           sectionRects[sectionRects.length - 1];
@@ -729,7 +748,7 @@ Page({
         }
 
         const position =
-          this.latestDishScrollTop + 8;
+          this.latestDishScrollTop + 2;
         let activeIndex = 0;
 
         for (let index = 0; index < offsets.length; index += 1) {
