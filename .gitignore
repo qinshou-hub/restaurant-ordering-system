@@ -5,12 +5,24 @@
 # VS Code
 .vscode/
 
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
 # Maven build
 **/target/
+*.class
+
+# JVM crash and diagnostic files
+hs_err_pid*
+replay_pid*
+*.hprof
 
 # Logs
 *.log
 logs/
+*.pid
 
 # Runtime uploaded files
 uploads/
@@ -26,6 +38,13 @@ backups/
 *.sql.gz
 *.dump
 *.bak
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
 
 # Certificates and private keys
 *.pem
