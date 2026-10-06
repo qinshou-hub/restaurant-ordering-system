@@ -6,7 +6,7 @@
 
 本文档用于集中展示餐厅扫码点餐系统的主要页面、完整操作流程和交互效果。截图按顾客端与商家端分组，便于在简历、项目介绍或演示过程中快速了解成品。
 
-> 当前展示页结构已经建立。真实成品截图整理后统一放入 `docs/images/showcase/`，避免把微信开发者工具报错、测试账号信息或本地调试窗口带入公开仓库。
+> 页面截图来自本地演示环境，使用测试账号和演示数据，不代表真实商家或真实订单。
 
 ## 顾客端
 
@@ -21,9 +21,7 @@
 
 | 菜单首页 | 分类定位与购物车 |
 |---|---|
-| 待补充真实成品截图 | 待补充真实成品截图 |
-
-建议文件名：`customer-menu.png`、`customer-category-cart.png`
+| <img src="images/showcase/customer-menu.png" alt="顾客菜单首页" width="320"> | <img src="images/showcase/customer-category-cart.png" alt="分类定位与购物车" width="320"> |
 
 ### 2. 菜品详情与图片展示
 
@@ -35,9 +33,7 @@
 
 | 菜品详情 | 图片预览 |
 |---|---|
-| 待补充真实成品截图 | 待补充真实成品截图 |
-
-建议文件名：`customer-dish-detail.png`、`customer-gallery.png`
+| <img src="images/showcase/customer-dish-detail.png" alt="菜品详情" width="320"> | <img src="images/showcase/customer-gallery.png" alt="全屏图片预览" width="320"> |
 
 ### 3. 套餐选择
 
@@ -49,9 +45,7 @@
 
 | 单人套餐 | 多人套餐 |
 |---|---|
-| 待补充真实成品截图 | 待补充真实成品截图 |
-
-建议文件名：`customer-package-single.png`、`customer-package-multiple.png`
+| <img src="images/showcase/customer-package-single.png" alt="单人套餐选择" width="320"> | <img src="images/showcase/customer-package-multiple.png" alt="多人套餐选择" width="320"> |
 
 ### 4. 确认订单与订单记录
 
@@ -63,9 +57,7 @@
 
 | 确认订单 | 我的订单 |
 |---|---|
-| 待补充真实成品截图 | 待补充真实成品截图 |
-
-建议文件名：`customer-confirm-order.png`、`customer-orders.png`
+| <img src="images/showcase/customer-confirm-order.png" alt="确认订单" width="320"> | <img src="images/showcase/customer-orders.png" alt="我的订单" width="320"> |
 
 ## 商家端
 
@@ -78,9 +70,7 @@
 
 | 商家工作台 | 餐厅设置 |
 |---|---|
-| 待补充真实成品截图 | 待补充真实成品截图 |
-
-建议文件名：`merchant-home.png`、`merchant-settings.png`
+| <img src="images/showcase/merchant-home.png" alt="商家工作台" width="320"> | <img src="images/showcase/merchant-settings.png" alt="餐厅设置" width="320"> |
 
 ### 6. 分类与菜品管理
 
@@ -92,9 +82,7 @@
 
 | 分类管理 | 菜品管理 |
 |---|---|
-| 待补充真实成品截图 | 待补充真实成品截图 |
-
-建议文件名：`merchant-categories.png`、`merchant-dishes.png`
+| <img src="images/showcase/merchant-categories.png" alt="分类管理" width="320"> | <img src="images/showcase/merchant-dishes.png" alt="菜品管理" width="320"> |
 
 ### 7. 套餐配置
 
@@ -106,9 +94,7 @@
 
 | 套餐基础配置 | 批量选择菜品 |
 |---|---|
-| 待补充真实成品截图 | 待补充真实成品截图 |
-
-建议文件名：`merchant-package-config.png`、`merchant-package-picker.png`
+| <img src="images/showcase/merchant-package-config.png" alt="套餐基础配置" width="320"> | <img src="images/showcase/merchant-package-picker.png" alt="批量选择菜品" width="320"> |
 
 ### 8. 订单与餐桌管理
 
@@ -119,9 +105,7 @@
 
 | 订单管理 | 餐桌管理 |
 |---|---|
-| 待补充真实成品截图 | 待补充真实成品截图 |
-
-建议文件名：`merchant-orders.png`、`merchant-tables.png`
+| <img src="images/showcase/merchant-orders.png" alt="商家订单管理" width="320"> | <img src="images/showcase/merchant-tables.png" alt="餐桌管理" width="320"> |
 
 ## 截图整理规范
 
@@ -129,10 +113,3 @@
 - 所有截图使用测试账号和演示数据，避免出现 Token、手机号、微信号、数据库信息或本地绝对路径。
 - 同组截图尽量保持相同尺寸和比例，建议使用 PNG 格式。
 - 图片统一存放于 `docs/images/showcase/`，使用小写英文和连字符命名。
-- 加入截图后，将上方表格中的“待补充真实成品截图”替换为对应的 Markdown 图片引用。
-
-示例：
-
-```markdown
-![顾客菜单](images/showcase/customer-menu.png)
-```
