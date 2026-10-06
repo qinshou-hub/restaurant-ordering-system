@@ -6,6 +6,10 @@
 
 ## 主要功能
 
+<p align="right">
+  <a href="docs/product-showcase.md"><strong>详细展示文档 →</strong></a>
+</p>
+
 ### 顾客端
 
 - 微信登录与开发环境模拟登录
