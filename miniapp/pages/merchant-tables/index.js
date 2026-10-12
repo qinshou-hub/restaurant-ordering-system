@@ -1,8 +1,9 @@
-const auth =
-  require('../../utils/auth');
+/** 餐桌管理：编号维护、启停及列表刷新。 */
+const logger = require('../../utils/logger');
 
-const tableApi =
-  require('../../utils/table');
+const auth = require('../../utils/auth');
+
+const tableApi = require('../../utils/table');
 
 Page({
   data: {
@@ -51,9 +52,7 @@ Page({
     tableApi
       .getManageTables()
       .then(function (tables) {
-        that.handleTablesLoaded(
-          tables
-        );
+        that.handleTablesLoaded(tables);
 
         wx.stopPullDownRefresh();
       })
@@ -61,10 +60,7 @@ Page({
         wx.stopPullDownRefresh();
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '刷新失败',
+          title: error && error.message ? error.message : '刷新失败',
           icon: 'none'
         });
       });
@@ -80,14 +76,12 @@ Page({
     if (!token) {
       wx.showModal({
         title: '请先登录',
-        content:
-          '当前没有登录信息，请重新登录。',
+        content: '当前没有登录信息，请重新登录。',
         showCancel: false,
 
         success: function () {
           wx.reLaunch({
-            url:
-              '/pages/index/index'
+            url: '/pages/index/index'
           });
         }
       });
@@ -101,39 +95,17 @@ Page({
     });
 
     auth
-      .getCurrentUser()
+      .getMerchantUser()
       .then(function (user) {
-        const role =
-          Number(user.role);
-
-        if (
-          role !== 1 &&
-          role !== 2
-        ) {
-          return Promise.reject({
-            message:
-              '当前账号没有商家权限'
-          });
-        }
-
-        return tableApi
-          .getManageTables();
+        return tableApi.getManageTables();
       })
       .then(function (tables) {
-        that.handleTablesLoaded(
-          tables
-        );
+        that.handleTablesLoaded(tables);
       })
       .catch(function (error) {
-        console.error(
-          '[餐桌列表加载失败]',
-          error
-        );
+        logger.error('[餐桌列表加载失败]', error);
 
-        const message =
-          error && error.message
-            ? error.message
-            : '餐桌列表加载失败';
+        const message = error && error.message ? error.message : '餐桌列表加载失败';
 
         that.setData({
           loading: false,
@@ -155,63 +127,35 @@ Page({
   /**
    * 处理餐桌列表。
    */
-  handleTablesLoaded: function (
-    tables
-  ) {
-    const sourceTables =
-      Array.isArray(tables)
-        ? tables
-        : [];
+  handleTablesLoaded: function (tables) {
+    const sourceTables = Array.isArray(tables) ? tables : [];
 
-    const normalizedTables =
-      sourceTables.map(
-        function (table) {
-          const status =
-            Number(table.status);
+    const normalizedTables = sourceTables.map(function (table) {
+      const status = Number(table.status);
 
-          return Object.assign(
-            {},
-            table,
-            {
-              status: status,
+      return Object.assign({}, table, {
+        status: status,
 
-              statusName:
-                table.statusName ||
-                (
-                  status === 1
-                    ? '启用'
-                    : '停用'
-                )
-            }
-          );
-        }
-      );
+        statusName: table.statusName || (status === 1 ? '启用' : '停用')
+      });
+    });
 
-    const enabledCount =
-      normalizedTables.filter(
-        function (table) {
-          return table.status === 1;
-        }
-      ).length;
+    const enabledCount = normalizedTables.filter(function (table) {
+      return table.status === 1;
+    }).length;
 
-    const disabledCount =
-      normalizedTables.length -
-      enabledCount;
+    const disabledCount = normalizedTables.length - enabledCount;
 
     this.setData({
       loading: false,
       errorMessage: '',
       tables: normalizedTables,
-      totalCount:
-        normalizedTables.length,
+      totalCount: normalizedTables.length,
       enabledCount: enabledCount,
       disabledCount: disabledCount
     });
 
-    console.log(
-      '[餐桌列表加载成功]',
-      normalizedTables
-    );
+    logger.log('[餐桌列表加载成功]', normalizedTables);
   },
 
   /**
@@ -234,9 +178,7 @@ Page({
    * 打开修改餐桌表单。
    */
   openEditForm: function (event) {
-    const tableId = Number(
-      event.currentTarget.dataset.id
-    );
+    const tableId = Number(event.currentTarget.dataset.id);
 
     if (isNaN(tableId)) {
       wx.showToast({
@@ -247,15 +189,9 @@ Page({
       return;
     }
 
-    const table =
-      this.data.tables.find(
-        function (item) {
-          return (
-            Number(item.id) ===
-            tableId
-          );
-        }
-      );
+    const table = this.data.tables.find(function (item) {
+      return Number(item.id) === tableId;
+    });
 
     if (!table) {
       wx.showToast({
@@ -272,10 +208,8 @@ Page({
       formTitle: '修改餐桌',
 
       formData: {
-        tableCode:
-          table.tableCode || '',
-        tableName:
-          table.tableName || ''
+        tableCode: table.tableCode || '',
+        tableName: table.tableName || ''
       }
     });
   },
@@ -311,8 +245,7 @@ Page({
    */
   inputTableCode: function (event) {
     this.setData({
-      'formData.tableCode':
-        event.detail.value
+      'formData.tableCode': event.detail.value
     });
   },
 
@@ -321,8 +254,7 @@ Page({
    */
   inputTableName: function (event) {
     this.setData({
-      'formData.tableName':
-        event.detail.value
+      'formData.tableName': event.detail.value
     });
   },
 
@@ -336,15 +268,9 @@ Page({
       return;
     }
 
-    const tableCode = String(
-      that.data.formData.tableCode ||
-      ''
-    ).trim();
+    const tableCode = String(that.data.formData.tableCode || '').trim();
 
-    const tableName = String(
-      that.data.formData.tableName ||
-      ''
-    ).trim();
+    const tableName = String(that.data.formData.tableName || '').trim();
 
     if (!tableCode) {
       wx.showToast({
@@ -369,8 +295,7 @@ Page({
       tableName: tableName
     };
 
-    const editingId =
-      that.data.editingId;
+    const editingId = that.data.editingId;
 
     that.setData({
       submitting: true
@@ -378,22 +303,12 @@ Page({
 
     const requestPromise =
       editingId === null
-        ? tableApi.addTable(
-            requestData
-          )
-        : tableApi.updateTable(
-            editingId,
-            requestData
-          );
+        ? tableApi.addTable(requestData)
+        : tableApi.updateTable(editingId, requestData);
 
     requestPromise
       .then(function (table) {
-        console.log(
-          editingId === null
-            ? '[餐桌新增成功]'
-            : '[餐桌修改成功]',
-          table
-        );
+        logger.log(editingId === null ? '[餐桌新增成功]' : '[餐桌修改成功]', table);
 
         that.setData({
           submitting: false,
@@ -407,30 +322,21 @@ Page({
         });
 
         wx.showToast({
-          title:
-            editingId === null
-              ? '新增成功'
-              : '修改成功',
+          title: editingId === null ? '新增成功' : '修改成功',
           icon: 'success'
         });
 
         that.loadTablesOnly();
       })
       .catch(function (error) {
-        console.error(
-          '[餐桌保存失败]',
-          error
-        );
+        logger.error('[餐桌保存失败]', error);
 
         that.setData({
           submitting: false
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '保存失败',
+          title: error && error.message ? error.message : '保存失败',
           icon: 'none',
           duration: 3000
         });
@@ -451,15 +357,10 @@ Page({
     tableApi
       .getManageTables()
       .then(function (tables) {
-        that.handleTablesLoaded(
-          tables
-        );
+        that.handleTablesLoaded(tables);
       })
       .catch(function (error) {
-        const message =
-          error && error.message
-            ? error.message
-            : '餐桌列表刷新失败';
+        const message = error && error.message ? error.message : '餐桌列表刷新失败';
 
         that.setData({
           loading: false,
@@ -477,14 +378,9 @@ Page({
    * 点击停用餐桌。
    */
   handleDown: function (event) {
-    const tableId = Number(
-      event.currentTarget.dataset.id
-    );
+    const tableId = Number(event.currentTarget.dataset.id);
 
-    const tableCode = String(
-      event.currentTarget.dataset.code ||
-      ''
-    );
+    const tableCode = String(event.currentTarget.dataset.code || '');
 
     if (isNaN(tableId)) {
       wx.showToast({
@@ -495,9 +391,7 @@ Page({
       return;
     }
 
-    if (
-      this.data.operatingId !== null
-    ) {
+    if (this.data.operatingId !== null) {
       return;
     }
 
@@ -505,20 +399,14 @@ Page({
 
     wx.showModal({
       title: '停用餐桌',
-      content:
-        '停用餐桌 ' +
-        tableCode +
-        ' 后，对应二维码将不能创建堂食订单。确定继续吗？',
+      content: '停用餐桌 ' + tableCode + ' 后，对应二维码将不能创建堂食订单。确定继续吗？',
 
       success: function (result) {
         if (!result.confirm) {
           return;
         }
 
-        that.changeTableStatus(
-          tableId,
-          'down'
-        );
+        that.changeTableStatus(tableId, 'down');
       }
     });
   },
@@ -527,14 +415,9 @@ Page({
    * 点击启用餐桌。
    */
   handleUp: function (event) {
-    const tableId = Number(
-      event.currentTarget.dataset.id
-    );
+    const tableId = Number(event.currentTarget.dataset.id);
 
-    const tableCode = String(
-      event.currentTarget.dataset.code ||
-      ''
-    );
+    const tableCode = String(event.currentTarget.dataset.code || '');
 
     if (isNaN(tableId)) {
       wx.showToast({
@@ -545,9 +428,7 @@ Page({
       return;
     }
 
-    if (
-      this.data.operatingId !== null
-    ) {
+    if (this.data.operatingId !== null) {
       return;
     }
 
@@ -555,20 +436,14 @@ Page({
 
     wx.showModal({
       title: '启用餐桌',
-      content:
-        '确定重新启用餐桌 ' +
-        tableCode +
-        ' 吗？',
+      content: '确定重新启用餐桌 ' + tableCode + ' 吗？',
 
       success: function (result) {
         if (!result.confirm) {
           return;
         }
 
-        that.changeTableStatus(
-          tableId,
-          'up'
-        );
+        that.changeTableStatus(tableId, 'up');
       }
     });
   },
@@ -576,10 +451,7 @@ Page({
   /**
    * 调用启用或停用接口。
    */
-  changeTableStatus: function (
-    tableId,
-    operation
-  ) {
+  changeTableStatus: function (tableId, operation) {
     const that = this;
 
     that.setData({
@@ -588,18 +460,11 @@ Page({
     });
 
     const requestPromise =
-      operation === 'up'
-        ? tableApi.upTable(tableId)
-        : tableApi.downTable(tableId);
+      operation === 'up' ? tableApi.upTable(tableId) : tableApi.downTable(tableId);
 
     requestPromise
       .then(function (table) {
-        console.log(
-          operation === 'up'
-            ? '[餐桌启用成功]'
-            : '[餐桌停用成功]',
-          table
-        );
+        logger.log(operation === 'up' ? '[餐桌启用成功]' : '[餐桌停用成功]', table);
 
         that.setData({
           operatingId: null,
@@ -607,20 +472,14 @@ Page({
         });
 
         wx.showToast({
-          title:
-            operation === 'up'
-              ? '餐桌已启用'
-              : '餐桌已停用',
+          title: operation === 'up' ? '餐桌已启用' : '餐桌已停用',
           icon: 'success'
         });
 
         that.loadTablesOnly();
       })
       .catch(function (error) {
-        console.error(
-          '[餐桌状态修改失败]',
-          error
-        );
+        logger.error('[餐桌状态修改失败]', error);
 
         that.setData({
           operatingId: null,
@@ -628,10 +487,7 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '操作失败',
+          title: error && error.message ? error.message : '操作失败',
           icon: 'none',
           duration: 3000
         });

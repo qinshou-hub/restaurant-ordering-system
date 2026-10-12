@@ -1,3 +1,4 @@
+<!-- 菜品、图片、OCR 与套餐管理：页面结构与事件绑定，行为实现见同目录 JS。 -->
 <view class="page">
 
 <!-- 统计 -->
@@ -342,6 +343,130 @@
         <view class="field-tip" wx:if="{{formData.dishType === 'PACKAGE'}}">
           套餐基本信息保存后默认为下架，配置完整后才能上架。
         </view>
+      </view>
+
+      <view class="form-field ocr-assist">
+        <view class="ocr-assist-header">
+          <view>
+            <view class="field-label ocr-title">图片识别录入</view>
+            <view class="field-tip">选择菜品资料图片，点击原图上的识别文字即可填入表单；图片不会保存到菜品相册。</view>
+          </view>
+          <button
+            class="ocr-select-button"
+            size="mini"
+            loading="{{ocrLoading}}"
+            disabled="{{ocrLoading}}"
+            bindtap="chooseOcrImage"
+          >{{ocrLoading ? '识别中' : '选择图片'}}</button>
+        </view>
+
+        <view class="ocr-image-card" wx:if="{{ocrImagePath}}">
+          <view class="ocr-image-stage">
+            <image class="ocr-preview-image" src="{{ocrImagePath}}" mode="widthFix" />
+            <view class="ocr-image-dim"></view>
+            <view
+              wx:for="{{ocrBlocks}}"
+              wx:key="index"
+              class="ocr-region {{item.index == ocrSelectedBlockIndex ? 'ocr-region-selected' : ''}}"
+              style="{{item.overlayStyle}}"
+              data-block-index="{{item.index}}"
+              bindtap="selectOcrBlock"
+            >{{item.overlayText}}</view>
+            <view class="ocr-scan-line" wx:if="{{ocrLoading}}"></view>
+            <view class="ocr-scan-status" wx:if="{{ocrLoading}}">正在扫描识别…</view>
+            <view class="ocr-scan-status ocr-scan-success" wx:elif="{{ocrScanCompleted}}">✓ 识别成功</view>
+            <view class="ocr-scan-status ocr-scan-error" wx:else>识别失败，请重新选择图片重试</view>
+          </view>
+
+          <view class="ocr-selected-actions" wx:if="{{ocrSelectedText}}">
+            <view class="ocr-selected-label">已选文字：{{ocrSelectedText}}</view>
+            <view class="ocr-action-buttons">
+              <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="name" bindtap="fillOcrField">填入名称</text>
+              <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="description" bindtap="fillOcrField">填入简述</text>
+              <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="detailDescription" bindtap="fillOcrField">填入详细描述</text>
+              <text
+                wx:if="{{ocrSelectedCategoryIndex >= 0}}"
+                data-block-index="{{ocrSelectedBlockIndex}}"
+                data-field="category"
+                bindtap="fillOcrField"
+              >匹配分类</text>
+            </view>
+          </view>
+
+          <view class="ocr-fallback-list" wx:if="{{ocrFallbackBlocks.length > 0}}">
+            <view class="ocr-fallback-title">以下文字没有可用的位置坐标，可从列表中选择</view>
+            <view
+              wx:for="{{ocrFallbackBlocks}}"
+              wx:key="index"
+              class="ocr-fallback-item {{item.index == ocrSelectedBlockIndex ? 'ocr-fallback-selected' : ''}}"
+              data-block-index="{{item.index}}"
+              bindtap="selectOcrBlock"
+            >{{item.overlayText}}</view>
+          </view>
+          <view class="ocr-result-footer">
+            <text wx:if="{{ocrScanCompleted && !ocrBlocks.length && !ocrFallbackBlocks.length}}">没有可用的识别文字</text>
+            <text class="ocr-zoom-open" wx:if="{{ocrScanCompleted}}" bindtap="openOcrZoom">放大选字</text>
+            <text class="ocr-clear" bindtap="clearOcrBlocks">清除图片与识别结果</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="ocr-zoom-mask" wx:if="{{ocrZoomVisible}}">
+        <view class="ocr-zoom-header">
+          <text class="ocr-zoom-title">放大选字</text>
+          <view class="ocr-zoom-controls">
+            <text data-delta="-0.2" bindtap="changeOcrZoom">－</text>
+            <text class="ocr-zoom-scale">{{ocrZoomScaleText}}</text>
+            <text data-delta="0.2" bindtap="changeOcrZoom">＋</text>
+          </view>
+          <text class="ocr-zoom-close" bindtap="closeOcrZoom">完成</text>
+        </view>
+        <scroll-view
+          class="ocr-zoom-scroll"
+          scroll-x="true"
+          scroll-y="true"
+          enhanced="true"
+          show-scrollbar="true"
+          style="height:{{ocrZoomHeight}}px;"
+        >
+          <view class="ocr-zoom-stage" style="width:{{ocrZoomWidth}}px;">
+            <image class="ocr-preview-image" src="{{ocrImagePath}}" mode="widthFix" />
+            <view class="ocr-image-dim"></view>
+            <view
+              wx:for="{{ocrBlocks}}"
+              wx:key="index"
+              class="ocr-region {{item.index == ocrSelectedBlockIndex ? 'ocr-region-selected' : ''}}"
+              style="{{item.overlayStyle}};font-size:{{ocrZoomFontSize}}px;"
+              data-block-index="{{item.index}}"
+              bindtap="selectOcrBlock"
+            >{{item.overlayText}}</view>
+          </view>
+          <view class="ocr-zoom-fallback" wx:if="{{ocrFallbackBlocks.length > 0}}">
+            <view class="ocr-fallback-title">无坐标文字，点选后仍可填入</view>
+            <view
+              wx:for="{{ocrFallbackBlocks}}"
+              wx:key="index"
+              class="ocr-fallback-item {{item.index == ocrSelectedBlockIndex ? 'ocr-fallback-selected' : ''}}"
+              data-block-index="{{item.index}}"
+              bindtap="selectOcrBlock"
+            >{{item.text}}</view>
+          </view>
+        </scroll-view>
+        <view class="ocr-zoom-footer" wx:if="{{ocrSelectedText}}">
+          <view class="ocr-selected-label">已选：{{ocrSelectedText}}</view>
+          <view class="ocr-action-buttons">
+            <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="name" bindtap="fillOcrField">填入名称</text>
+            <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="description" bindtap="fillOcrField">填入简述</text>
+            <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="detailDescription" bindtap="fillOcrField">填入详细描述</text>
+            <text
+              wx:if="{{ocrSelectedCategoryIndex >= 0}}"
+              data-block-index="{{ocrSelectedBlockIndex}}"
+              data-field="category"
+              bindtap="fillOcrField"
+            >匹配分类</text>
+          </view>
+        </view>
+        <view class="ocr-zoom-hint" wx:else>可用上方 ＋ / － 放大缩小，拖动图片后点选文字框</view>
       </view>
 
       <view class="form-field">
@@ -701,7 +826,7 @@
 
       <button
         class="cancel-form-button"
-        disabled="{{submitting || formLoading || uploadingImages || imageOperation || packageSaving}}"
+        disabled="{{submitting || formLoading || uploadingImages || imageOperation || packageSaving || ocrLoading}}"
         bindtap="closeForm"
       >
         取消
@@ -710,15 +835,17 @@
       <button
         class="submit-form-button"
         type="primary"
-        loading="{{submitting || uploadingImages || packageSaving}}"
-        disabled="{{submitting || formLoading || uploadingImages || imageOperation || packageSaving}}"
+        loading="{{submitting || uploadingImages || packageSaving || ocrLoading}}"
+        disabled="{{submitting || formLoading || uploadingImages || imageOperation || packageSaving || ocrLoading}}"
         bindtap="submitForm"
       >
-        {{uploadingImages
+        {{ocrLoading
+          ? '识别中……'
+          : (uploadingImages
           ? '上传图片中……'
           : (submitting
             ? '保存中……'
-            : '保存')}}
+            : '保存'))}}
       </button>
 
     </view>

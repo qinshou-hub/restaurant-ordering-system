@@ -28,5 +28,8 @@ restaurant:
       root-directory: ${DISH_IMAGE_UPLOAD_DIR:./uploads/dishes}
 
 app:
+  payment:
+    # 仅本地演示使用，不代表真实收款。
+    mock-enabled: true
   auth:
     mock-login-enabled: true

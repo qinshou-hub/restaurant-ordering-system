@@ -1,22 +1,17 @@
-const menuApi =
-  require('../../utils/menu');
+/** 顾客菜单：分类滚动联动、扫码餐桌验证、共享购物车与结算入口。 */
+const logger = require('../../utils/logger');
 
-const tableApi =
-  require('../../utils/table');
+const menuApi = require('../../utils/menu');
 
-const restaurantConfigApi =
-  require(
-    '../../utils/restaurant-config'
-  );
+const tableApi = require('../../utils/table');
 
-const cart =
-  require('../../utils/cart');
+const restaurantConfigApi = require('../../utils/restaurant-config');
 
-const imageUtil =
-  require('../../utils/image');
+const cart = require('../../utils/cart');
 
-const categoryNameUtil =
-  require('../../utils/category-name');
+const imageUtil = require('../../utils/image');
+
+const categoryNameUtil = require('../../utils/category-name');
 
 Page({
   data: {
@@ -79,6 +74,7 @@ Page({
   },
 
   onUnload: function () {
+    this.menuRequestSequence = (this.menuRequestSequence || 0) + 1;
     if (this.dishScrollTimer) {
       clearTimeout(this.dishScrollTimer);
       this.dishScrollTimer = null;
@@ -86,8 +82,8 @@ Page({
   },
 
   /**
- * 从确认订单页面返回时执行
- */
+   * 从确认订单页面返回时执行
+   */
   /**
    * 每次进入菜单页面。
    *
@@ -96,15 +92,10 @@ Page({
    * 3. 根据模式决定是否验证扫码餐桌
    */
   onShow: function () {
-    const shouldClearCart =
-      wx.getStorageSync(
-        'clearMenuCart'
-      );
+    const shouldClearCart = wx.getStorageSync('clearMenuCart');
 
     if (shouldClearCart) {
-      wx.removeStorageSync(
-        'clearMenuCart'
-      );
+      wx.removeStorageSync('clearMenuCart');
 
       this.resetCartAfterOrder();
     }
@@ -125,11 +116,11 @@ Page({
   },
 
   /**
- * 刷新当前下单环境。
- *
- * 先取得餐厅配置，
- * 再决定是否需要验证餐桌。
- */
+   * 刷新当前下单环境。
+   *
+   * 先取得餐厅配置，
+   * 再决定是否需要验证餐桌。
+   */
   refreshOrderingContext: function () {
     const that = this;
 
@@ -141,43 +132,25 @@ Page({
     restaurantConfigApi
       .getConfig()
       .then(function (config) {
-        const orderMode =
-          Number(
-            config.orderMode
-          );
+        const orderMode = Number(config.orderMode);
 
-        if (
-          orderMode !== 0 &&
-          orderMode !== 1 &&
-          orderMode !== 2
-        ) {
+        if (orderMode !== 0 && orderMode !== 1 && orderMode !== 2) {
           return Promise.reject({
-            message:
-              '餐厅订单模式配置无效'
+            message: '餐厅订单模式配置无效'
           });
         }
 
-        const normalizedConfig =
-          Object.assign(
-            {},
-            config,
-            {
-              orderMode:
-                orderMode
-            }
-          );
+        const normalizedConfig = Object.assign({}, config, {
+          orderMode: orderMode
+        });
 
         that.setData({
           configLoading: false,
           configError: '',
-          restaurantConfig:
-            normalizedConfig
+          restaurantConfig: normalizedConfig
         });
 
-        console.log(
-          '[餐厅配置加载成功]',
-          normalizedConfig
-        );
+        logger.log('[餐厅配置加载成功]', normalizedConfig);
 
         /*
          * 仅到店取餐模式。
@@ -192,9 +165,7 @@ Page({
             tableError: ''
           });
 
-          console.log(
-            '[当前仅支持到店取餐，不使用扫码餐桌]'
-          );
+          logger.log('[当前仅支持到店取餐，不使用扫码餐桌]');
 
           return;
         }
@@ -206,15 +177,9 @@ Page({
         that.syncEntryTable();
       })
       .catch(function (error) {
-        console.error(
-          '[餐厅配置加载失败]',
-          error
-        );
+        logger.error('[餐厅配置加载失败]', error);
 
-        const message =
-          error && error.message
-            ? error.message
-            : '餐厅设置加载失败';
+        const message = error && error.message ? error.message : '餐厅设置加载失败';
 
         /*
          * 配置不知道时，
@@ -232,20 +197,15 @@ Page({
   },
 
   /**
- * 读取启动入口中的tableCode，
- * 并向后端验证该餐桌。
- */
+   * 读取启动入口中的tableCode，
+   * 并向后端验证该餐桌。
+   */
   syncEntryTable: function () {
     const that = this;
 
-    const entryContext =
-      wx.getStorageSync(
-        'entryContext'
-      ) || {};
+    const entryContext = wx.getStorageSync('entryContext') || {};
 
-    const tableCode = String(
-      entryContext.tableCode || ''
-    ).trim();
+    const tableCode = String(entryContext.tableCode || '').trim();
 
     /*
      * 没有扫码桌号：
@@ -258,9 +218,7 @@ Page({
         tableError: ''
       });
 
-      console.log(
-        '[当前没有扫码餐桌，使用普通取餐入口]'
-      );
+      logger.log('[当前没有扫码餐桌，使用普通取餐入口]');
 
       return;
     }
@@ -271,18 +229,12 @@ Page({
       tableError: ''
     });
 
-    console.log(
-      '[开始验证扫码餐桌]',
-      tableCode
-    );
+    logger.log('[开始验证扫码餐桌]', tableCode);
 
     tableApi
       .getAvailableTable(tableCode)
       .then(function (table) {
-        console.log(
-          '[扫码餐桌验证成功]',
-          table
-        );
+        logger.log('[扫码餐桌验证成功]', table);
 
         that.lastInvalidTableCode = '';
 
@@ -293,15 +245,9 @@ Page({
         });
       })
       .catch(function (error) {
-        console.error(
-          '[扫码餐桌验证失败]',
-          error
-        );
+        logger.error('[扫码餐桌验证失败]', error);
 
-        const message =
-          error && error.message
-            ? error.message
-            : '餐桌验证失败';
+        const message = error && error.message ? error.message : '餐桌验证失败';
 
         that.setData({
           tableValidating: false,
@@ -313,36 +259,24 @@ Page({
          * 同一个无效桌号只弹一次，
          * 防止切换tab时反复弹窗。
          */
-        if (
-          that.lastInvalidTableCode
-          !== tableCode
-        ) {
-          that.lastInvalidTableCode =
-            tableCode;
+        if (that.lastInvalidTableCode !== tableCode) {
+          that.lastInvalidTableCode = tableCode;
 
-          const config =
-            that.data.restaurantConfig;
+          const config = that.data.restaurantConfig;
 
-          const orderMode =
-            config
-              ? Number(config.orderMode)
-              : null;
+          const orderMode = config ? Number(config.orderMode) : null;
 
           let extraMessage = '';
 
           if (orderMode === 0) {
-            extraMessage =
-              '。当前餐厅仅支持桌号点餐，请重新扫描有效餐桌二维码。';
+            extraMessage = '。当前餐厅仅支持桌号点餐，请重新扫描有效餐桌二维码。';
           } else {
-            extraMessage =
-              '。你仍可以使用到店取餐。';
+            extraMessage = '。你仍可以使用到店取餐。';
           }
 
           wx.showModal({
             title: '餐桌不可用',
-            content:
-              message +
-              extraMessage,
+            content: message + extraMessage,
             showCancel: false
           });
         }
@@ -350,38 +284,24 @@ Page({
   },
 
   /**
- * 下单成功后无确认地清空购物车
- */
+   * 下单成功后无确认地清空购物车
+   */
   resetCartAfterOrder: function () {
     cart.clearCart();
 
-    const categories =
-      this.data.categories.map(
-        function (category) {
-          const dishes =
-            Array.isArray(category.dishes)
-              ? category.dishes.map(
-                function (dish) {
-                  return Object.assign(
-                    {},
-                    dish,
-                    {
-                      quantity: 0
-                    }
-                  );
-                }
-              )
-              : [];
+    const categories = this.data.categories.map(function (category) {
+      const dishes = Array.isArray(category.dishes)
+        ? category.dishes.map(function (dish) {
+            return Object.assign({}, dish, {
+              quantity: 0
+            });
+          })
+        : [];
 
-          return Object.assign(
-            {},
-            category,
-            {
-              dishes: dishes
-            }
-          );
-        }
-      );
+      return Object.assign({}, category, {
+        dishes: dishes
+      });
+    });
 
     this.setData({
       categories: categories,
@@ -391,9 +311,7 @@ Page({
       cartVisible: false
     });
 
-    console.log(
-      '[下单成功，菜单购物车已清空]'
-    );
+    logger.log('[下单成功，菜单购物车已清空]');
   },
 
   /**
@@ -401,6 +319,8 @@ Page({
    */
   loadMenu: function () {
     const that = this;
+    const sequence = (this.menuRequestSequence || 0) + 1;
+    this.menuRequestSequence = sequence;
 
     that.setData({
       loading: true,
@@ -410,165 +330,109 @@ Page({
     menuApi
       .getMenu()
       .then(function (categories) {
-        console.log('[菜单加载成功]', categories);
+        if (sequence !== that.menuRequestSequence) return;
+        logger.log('[菜单加载成功]', categories);
 
-        const sourceCategories = Array.isArray(categories)
-          ? categories
-          : [];
+        const sourceCategories = Array.isArray(categories) ? categories : [];
 
-        const cartSummary =
-          cart.reconcileMenu(
-            sourceCategories
-          );
+        const cartSummary = cart.reconcileMenu(sourceCategories);
         const quantityById = {};
 
-        cartSummary.items.forEach(
-          function (item) {
-            quantityById[item.id] =
-              item.quantity;
-          }
-        );
+        cartSummary.items.forEach(function (item) {
+          quantityById[item.id] = item.quantity;
+        });
 
         /*
          * 用共享购物车给每个菜品回填quantity。
          */
-        const normalizedCategories = sourceCategories.map(
-          function (category) {
-            const sourceDishes = Array.isArray(category.dishes)
-              ? category.dishes
-              : [];
+        const normalizedCategories = sourceCategories.map(function (category) {
+          const sourceDishes = Array.isArray(category.dishes) ? category.dishes : [];
 
-            const normalizedDishes = sourceDishes.map(
-              function (dish) {
-                /*
-                 * 优先读取 id。
-                 * 后端使用 dishId 时也能兼容。
-                 */
-                const normalizedId =
-                  dish.id !== null &&
-                    dish.id !== undefined
-                    ? dish.id
-                    : dish.dishId;
+          const normalizedDishes = sourceDishes.map(function (dish) {
+            /*
+             * 优先读取 id。
+             * 后端使用 dishId 时也能兼容。
+             */
+            const normalizedId = dish.id !== null && dish.id !== undefined ? dish.id : dish.dishId;
 
-                return Object.assign({}, dish, {
-                  id: normalizedId,
-                  imageUrl:
-                    imageUtil.buildImageUrl(
-                      dish.imageUrl
-                    ),
-                  quantity:
-                    quantityById[
-                      normalizedId
-                    ] || 0
-                });
-              }
-            );
-
-            return Object.assign({}, category, {
-              dishes: normalizedDishes,
-              displayNameLines:
-                categoryNameUtil
-                  .splitDisplayLines(
-                    category.name
-                  )
+            return Object.assign({}, dish, {
+              id: normalizedId,
+              imageUrl: imageUtil.buildImageUrl(dish.imageUrl),
+              quantity: quantityById[normalizedId] || 0
             });
-          }
-        );
+          });
 
-        console.log(
-          '[规范化后的菜单数据]',
-          normalizedCategories
-        );
-        const previousCategory =
-          that.data.categories[
-            that.data.activeIndex
-          ];
-        const previousCategoryId =
-          previousCategory
-            ? Number(previousCategory.id)
-            : null;
-        let activeIndex =
-          normalizedCategories.findIndex(
-            function (category) {
-              return (
-                previousCategoryId !== null &&
-                Number(category.id) ===
-                  previousCategoryId
-              );
-            }
-          );
+          return Object.assign({}, category, {
+            dishes: normalizedDishes,
+            displayNameLines: categoryNameUtil.splitDisplayLines(category.name)
+          });
+        });
+
+        logger.log('[规范化后的菜单数据]', normalizedCategories);
+        const previousCategory = that.data.categories[that.data.activeIndex];
+        const previousCategoryId = previousCategory ? Number(previousCategory.id) : null;
+        let activeIndex = normalizedCategories.findIndex(function (category) {
+          return previousCategoryId !== null && Number(category.id) === previousCategoryId;
+        });
 
         if (activeIndex < 0) {
           activeIndex = 0;
         }
 
-        that.setData({
-          loading: false,
-          errorMessage: '',
-          categories: normalizedCategories,
-          activeIndex: activeIndex,
-          dishScrollIntoView: '',
-          categoryNavIntoView:
-            normalizedCategories[activeIndex]
+        that.setData(
+          {
+            loading: false,
+            errorMessage: '',
+            categories: normalizedCategories,
+            activeIndex: activeIndex,
+            dishScrollIntoView: '',
+            categoryNavIntoView: normalizedCategories[activeIndex]
               ? 'nav-category-' + normalizedCategories[activeIndex].id
               : '',
-          bottomSpacerHeight: 0,
+            bottomSpacerHeight: 0,
 
-          cartItems:
-            cartSummary.items,
-          totalCount:
-            cartSummary.totalCount,
-          totalPrice:
-            cartSummary.totalPrice,
-          cartVisible: false
-        }, function () {
-          that.measureCategorySections(
-            function () {
+            cartItems: cartSummary.items,
+            totalCount: cartSummary.totalCount,
+            totalPrice: cartSummary.totalPrice,
+            cartVisible: false
+          },
+          function () {
+            that.measureCategorySections(function () {
               that.scrollToCategory(activeIndex);
-            }
-          );
-        });
-
-        normalizedCategories.forEach(
-          function (category, categoryIndex) {
-            category.dishes.forEach(
-              function (dish, dishIndex) {
-                if (!dish.imageUrl) {
-                  return;
-                }
-
-                imageUtil
-                  .prepareImageUrl(dish.imageUrl)
-                  .then(function (displayUrl) {
-                    if (!displayUrl || displayUrl === dish.imageUrl) {
-                      return;
-                    }
-
-                    const updates = {};
-                    const categoryPath =
-                      'categories[' + categoryIndex +
-                      '].dishes[' + dishIndex +
-                      '].imageUrl';
-
-                    updates[categoryPath] = displayUrl;
-
-                    that.setData(updates);
-                  });
-              }
-            );
+            });
           }
         );
+
+        normalizedCategories.forEach(function (category, categoryIndex) {
+          category.dishes.forEach(function (dish, dishIndex) {
+            if (!dish.imageUrl) {
+              return;
+            }
+
+            imageUtil.prepareImageUrl(dish.imageUrl).then(function (displayUrl) {
+              if (sequence !== that.menuRequestSequence) return;
+              if (!displayUrl || displayUrl === dish.imageUrl) {
+                return;
+              }
+
+              const updates = {};
+              const categoryPath =
+                'categories[' + categoryIndex + '].dishes[' + dishIndex + '].imageUrl';
+
+              updates[categoryPath] = displayUrl;
+
+              that.setData(updates);
+            });
+          });
+        });
       })
       .catch(function (error) {
-        console.error('[菜单加载失败]', error);
+        if (sequence !== that.menuRequestSequence) return;
+        logger.error('[菜单加载失败]', error);
 
-        const message =
-          error && error.message
-            ? error.message
-            : '菜单加载失败';
+        const message = error && error.message ? error.message : '菜单加载失败';
 
-        const cartSummary =
-          cart.getSummary();
+        const cartSummary = cart.getSummary();
 
         that.setData({
           loading: false,
@@ -578,12 +442,9 @@ Page({
           dishScrollIntoView: '',
           categoryNavIntoView: '',
           bottomSpacerHeight: 0,
-          cartItems:
-            cartSummary.items,
-          totalCount:
-            cartSummary.totalCount,
-          totalPrice:
-            cartSummary.totalPrice,
+          cartItems: cartSummary.items,
+          totalCount: cartSummary.totalCount,
+          totalPrice: cartSummary.totalPrice,
           cartVisible: false
         });
 
@@ -599,21 +460,12 @@ Page({
    * 点击左侧分类
    */
   selectCategory: function (event) {
-    const index = Number(
-      event.currentTarget.dataset.index
-    );
+    const index = Number(event.currentTarget.dataset.index);
 
     const categories = this.data.categories;
 
-    if (
-      isNaN(index) ||
-      index < 0 ||
-      index >= categories.length
-    ) {
-      console.error(
-        '[分类切换失败] 分类下标无效：',
-        index
-      );
+    if (isNaN(index) || index < 0 || index >= categories.length) {
+      logger.error('[分类切换失败] 分类下标无效：', index);
 
       return;
     }
@@ -632,19 +484,20 @@ Page({
       return;
     }
 
-    const targetId =
-      'category-section-' + category.id;
+    const targetId = 'category-section-' + category.id;
 
-    this.setData({
-      activeIndex: index,
-      categoryNavIntoView:
-        'nav-category-' + category.id,
-      dishScrollIntoView: ''
-    }, function () {
-      this.setData({
-        dishScrollIntoView: targetId
-      });
-    });
+    this.setData(
+      {
+        activeIndex: index,
+        categoryNavIntoView: 'nav-category-' + category.id,
+        dishScrollIntoView: ''
+      },
+      function () {
+        this.setData({
+          dishScrollIntoView: targetId
+        });
+      }
+    );
   },
 
   /**
@@ -665,11 +518,7 @@ Page({
         const scrollOffset = result && result[1];
         const sectionRects = result && result[2];
 
-        if (
-          !containerRect ||
-          !Array.isArray(sectionRects) ||
-          sectionRects.length === 0
-        ) {
+        if (!containerRect || !Array.isArray(sectionRects) || sectionRects.length === 0) {
           that.categorySectionOffsets = [];
           if (typeof callback === 'function') {
             callback();
@@ -678,15 +527,11 @@ Page({
         }
 
         const scrollTop =
-          scrollOffset && Number(scrollOffset.scrollTop)
-            ? Number(scrollOffset.scrollTop)
-            : 0;
+          scrollOffset && Number(scrollOffset.scrollTop) ? Number(scrollOffset.scrollTop) : 0;
 
-        const absoluteOffsets = sectionRects.map(
-          function (rect) {
-            return rect.top - containerRect.top + scrollTop;
-          }
-        );
+        const absoluteOffsets = sectionRects.map(function (rect) {
+          return rect.top - containerRect.top + scrollTop;
+        });
 
         /*
          * dish-list自身有顶部内边距。
@@ -694,33 +539,25 @@ Page({
          * 因此联动阈值也必须扣除相同的顶部偏移，
          * 否则会把已经顶格的分类误判成前一个分类。
          */
-        const contentTopOffset =
-          absoluteOffsets[0] || 0;
+        const contentTopOffset = absoluteOffsets[0] || 0;
 
-        that.categorySectionOffsets =
-          absoluteOffsets.map(
-            function (offset) {
-              return Math.max(
-                0,
-                offset - contentTopOffset
-              );
-            }
-          );
-
-        const lastRect =
-          sectionRects[sectionRects.length - 1];
-        const bottomSpacerHeight = Math.max(
-          0,
-          Math.ceil(containerRect.height - lastRect.height)
-        );
-
-        that.setData({
-          bottomSpacerHeight: bottomSpacerHeight
-        }, function () {
-          if (typeof callback === 'function') {
-            callback();
-          }
+        that.categorySectionOffsets = absoluteOffsets.map(function (offset) {
+          return Math.max(0, offset - contentTopOffset);
         });
+
+        const lastRect = sectionRects[sectionRects.length - 1];
+        const bottomSpacerHeight = Math.max(0, Math.ceil(containerRect.height - lastRect.height));
+
+        that.setData(
+          {
+            bottomSpacerHeight: bottomSpacerHeight
+          },
+          function () {
+            if (typeof callback === 'function') {
+              callback();
+            }
+          }
+        );
       });
     });
   },
@@ -729,9 +566,7 @@ Page({
    * 用户手动滚动右侧菜单时，同步左侧分类高亮。
    */
   handleDishScroll: function (event) {
-    this.latestDishScrollTop = Number(
-      event.detail && event.detail.scrollTop
-    ) || 0;
+    this.latestDishScrollTop = Number(event.detail && event.detail.scrollTop) || 0;
 
     if (this.dishScrollTimer) {
       return;
@@ -741,14 +576,12 @@ Page({
       function () {
         this.dishScrollTimer = null;
 
-        const offsets =
-          this.categorySectionOffsets || [];
+        const offsets = this.categorySectionOffsets || [];
         if (offsets.length === 0) {
           return;
         }
 
-        const position =
-          this.latestDishScrollTop + 2;
+        const position = this.latestDishScrollTop + 2;
         let activeIndex = 0;
 
         for (let index = 0; index < offsets.length; index += 1) {
@@ -763,16 +596,14 @@ Page({
           return;
         }
 
-        const category =
-          this.data.categories[activeIndex];
+        const category = this.data.categories[activeIndex];
         if (!category) {
           return;
         }
 
         this.setData({
           activeIndex: activeIndex,
-          categoryNavIntoView:
-            'nav-category-' + category.id
+          categoryNavIntoView: 'nav-category-' + category.id
         });
       }.bind(this),
       50
@@ -783,30 +614,14 @@ Page({
    * 增加菜品数量
    */
   addDish: function (event) {
-    const categoryIndex = Number(
-      event.currentTarget.dataset.categoryIndex
-    );
+    const categoryIndex = Number(event.currentTarget.dataset.categoryIndex);
 
-    const dishIndex = Number(
-      event.currentTarget.dataset.dishIndex
-    );
+    const dishIndex = Number(event.currentTarget.dataset.dishIndex);
 
-    console.log(
-      '[点击加号]',
-      '分类下标：',
-      categoryIndex,
-      '菜品下标：',
-      dishIndex
-    );
+    logger.log('[点击加号]', '分类下标：', categoryIndex, '菜品下标：', dishIndex);
 
-    if (
-      isNaN(categoryIndex) ||
-      isNaN(dishIndex)
-    ) {
-      console.error(
-        '[添加失败] 没有取得有效的分类或菜品下标',
-        event.currentTarget.dataset
-      );
+    if (isNaN(categoryIndex) || isNaN(dishIndex)) {
+      logger.error('[添加失败] 没有取得有效的分类或菜品下标', event.currentTarget.dataset);
 
       return;
     }
@@ -823,30 +638,14 @@ Page({
    * 减少菜品数量
    */
   subtractDish: function (event) {
-    const categoryIndex = Number(
-      event.currentTarget.dataset.categoryIndex
-    );
+    const categoryIndex = Number(event.currentTarget.dataset.categoryIndex);
 
-    const dishIndex = Number(
-      event.currentTarget.dataset.dishIndex
-    );
+    const dishIndex = Number(event.currentTarget.dataset.dishIndex);
 
-    console.log(
-      '[点击减号]',
-      '分类下标：',
-      categoryIndex,
-      '菜品下标：',
-      dishIndex
-    );
+    logger.log('[点击减号]', '分类下标：', categoryIndex, '菜品下标：', dishIndex);
 
-    if (
-      isNaN(categoryIndex) ||
-      isNaN(dishIndex)
-    ) {
-      console.error(
-        '[减少失败] 没有取得有效的分类或菜品下标',
-        event.currentTarget.dataset
-      );
+    if (isNaN(categoryIndex) || isNaN(dishIndex)) {
+      logger.error('[减少失败] 没有取得有效的分类或菜品下标', event.currentTarget.dataset);
 
       return;
     }
@@ -910,74 +709,47 @@ Page({
    * dishIndex：分类内部的菜品下标
    * delta：1 表示增加，-1 表示减少
    */
-  changeDishQuantity: function (
-    categoryIndex,
-    dishIndex,
-    delta
-  ) {
+  changeDishQuantity: function (categoryIndex, dishIndex, delta) {
     const sourceCategories = this.data.categories;
 
     /*
      * 校验分类下标
      */
-    if (
-      categoryIndex < 0 ||
-      categoryIndex >= sourceCategories.length
-    ) {
-      console.error(
-        '[数量修改失败] 分类下标超出范围',
-        {
-          categoryIndex: categoryIndex,
-          categoryCount: sourceCategories.length
-        }
-      );
+    if (categoryIndex < 0 || categoryIndex >= sourceCategories.length) {
+      logger.error('[数量修改失败] 分类下标超出范围', {
+        categoryIndex: categoryIndex,
+        categoryCount: sourceCategories.length
+      });
 
       return;
     }
 
-    const sourceCategory =
-      sourceCategories[categoryIndex];
+    const sourceCategory = sourceCategories[categoryIndex];
 
     const sourceDishes =
-      sourceCategory &&
-        Array.isArray(sourceCategory.dishes)
-        ? sourceCategory.dishes
-        : [];
+      sourceCategory && Array.isArray(sourceCategory.dishes) ? sourceCategory.dishes : [];
 
     /*
      * 校验菜品下标
      */
-    if (
-      dishIndex < 0 ||
-      dishIndex >= sourceDishes.length
-    ) {
-      console.error(
-        '[数量修改失败] 菜品下标超出范围',
-        {
-          dishIndex: dishIndex,
-          dishCount: sourceDishes.length
-        }
-      );
+    if (dishIndex < 0 || dishIndex >= sourceDishes.length) {
+      logger.error('[数量修改失败] 菜品下标超出范围', {
+        dishIndex: dishIndex,
+        dishCount: sourceDishes.length
+      });
 
       return;
     }
 
-    const dish =
-      sourceDishes[dishIndex];
+    const dish = sourceDishes[dishIndex];
 
     try {
-      cart.changeQuantity(
-        dish,
-        delta
-      );
+      cart.changeQuantity(dish, delta);
 
       this.applyCartState();
     } catch (error) {
       wx.showToast({
-        title:
-          error && error.message
-            ? error.message
-            : '购物车更新失败',
+        title: error && error.message ? error.message : '购物车更新失败',
         icon: 'none'
       });
     }
@@ -990,87 +762,53 @@ Page({
     const summary = cart.getSummary();
     const quantityById = {};
 
-    summary.items.forEach(
-      function (item) {
-        quantityById[item.id] =
-          (quantityById[item.id] || 0) + item.quantity;
-      }
-    );
+    summary.items.forEach(function (item) {
+      quantityById[item.id] = (quantityById[item.id] || 0) + item.quantity;
+    });
 
-    const categories =
-      this.data.categories.map(
-        function (category) {
-          const dishes =
-            Array.isArray(category.dishes)
-              ? category.dishes.map(
-                function (dish) {
-                  return Object.assign(
-                    {},
-                    dish,
-                    {
-                      quantity:
-                        quantityById[
-                          dish.id
-                        ] || 0
-                    }
-                  );
-                }
-              )
-              : [];
+    const categories = this.data.categories.map(function (category) {
+      const dishes = Array.isArray(category.dishes)
+        ? category.dishes.map(function (dish) {
+            return Object.assign({}, dish, {
+              quantity: quantityById[dish.id] || 0
+            });
+          })
+        : [];
 
-          return Object.assign(
-            {},
-            category,
-            {
-              dishes: dishes
-            }
-          );
-        }
-      );
+      return Object.assign({}, category, {
+        dishes: dishes
+      });
+    });
 
-    const cartItems =
-      summary.items.map(
-        function (item) {
-          let categoryIndex = -1;
-          let dishIndex = -1;
+    const cartItems = summary.items
+      .map(function (item) {
+        let categoryIndex = -1;
+        let dishIndex = -1;
 
-          categories.some(
-            function (category, currentCategoryIndex) {
-              const foundIndex =
-                category.dishes.findIndex(
-                  function (dish) {
-                    return (
-                      Number(dish.id) ===
-                      Number(item.id)
-                    );
-                  }
-                );
-
-              if (foundIndex >= 0) {
-                categoryIndex =
-                  currentCategoryIndex;
-                dishIndex = foundIndex;
-                return true;
-              }
-
-              return false;
-            }
-          );
-
-          return Object.assign({}, item, {
-            categoryIndex: categoryIndex,
-            dishIndex: dishIndex
+        categories.some(function (category, currentCategoryIndex) {
+          const foundIndex = category.dishes.findIndex(function (dish) {
+            return Number(dish.id) === Number(item.id);
           });
-        }
-      )
+
+          if (foundIndex >= 0) {
+            categoryIndex = currentCategoryIndex;
+            dishIndex = foundIndex;
+            return true;
+          }
+
+          return false;
+        });
+
+        return Object.assign({}, item, {
+          categoryIndex: categoryIndex,
+          dishIndex: dishIndex
+        });
+      })
       .filter(function (item) {
-        return (
-          item.categoryIndex >= 0 &&
-          item.dishIndex >= 0
-        );
+        return item.categoryIndex >= 0 && item.dishIndex >= 0;
       });
 
-    console.log('[购物车刷新]', {
+    logger.log('[购物车刷新]', {
       cartItems: cartItems,
       totalCount: summary.totalCount,
       totalPrice: summary.totalPrice
@@ -1086,10 +824,7 @@ Page({
        * 最后一份菜品减少到零时，
        * 自动关闭空购物车弹窗。
        */
-      cartVisible:
-        summary.totalCount > 0
-          ? this.data.cartVisible
-          : false
+      cartVisible: summary.totalCount > 0 ? this.data.cartVisible : false
     });
   },
 
@@ -1097,9 +832,7 @@ Page({
    * 进入菜品详情页。
    */
   openDishDetail: function (event) {
-    const dishId = Number(
-      event.currentTarget.dataset.id
-    );
+    const dishId = Number(event.currentTarget.dataset.id);
 
     if (isNaN(dishId) || dishId <= 0) {
       wx.showToast({
@@ -1110,9 +843,7 @@ Page({
     }
 
     wx.navigateTo({
-      url:
-        '/pages/dish-detail/index?id=' +
-        dishId
+      url: '/pages/dish-detail/index?id=' + dishId
     });
   },
 
@@ -1144,8 +875,8 @@ Page({
   },
 
   /**
- * 进入确认订单页面
- */
+   * 进入确认订单页面
+   */
   goCheckout: function () {
     if (this.data.totalCount <= 0) {
       wx.showToast({
@@ -1165,8 +896,8 @@ Page({
     }
 
     /*
- * 餐厅配置仍在加载。
- */
+     * 餐厅配置仍在加载。
+     */
     if (this.data.configLoading) {
       wx.showToast({
         title: '正在读取餐厅设置，请稍候',
@@ -1183,9 +914,7 @@ Page({
      */
     if (!this.data.restaurantConfig) {
       wx.showToast({
-        title:
-          this.data.configError ||
-          '餐厅设置加载失败',
+        title: this.data.configError || '餐厅设置加载失败',
         icon: 'none',
         duration: 3000
       });
@@ -1193,26 +922,17 @@ Page({
       return;
     }
 
-    const orderMode =
-      Number(
-        this.data
-          .restaurantConfig
-          .orderMode
-      );
+    const orderMode = Number(this.data.restaurantConfig.orderMode);
 
     /*
      * 仅桌号点餐：
      * 没有通过后端验证的餐桌时，
      * 不允许进入确认订单。
      */
-    if (
-      orderMode === 0 &&
-      !this.data.currentTable
-    ) {
+    if (orderMode === 0 && !this.data.currentTable) {
       wx.showModal({
         title: '需要扫描餐桌',
-        content:
-          '当前餐厅仅支持桌号点餐，请扫描餐桌二维码后再结算。',
+        content: '当前餐厅仅支持桌号点餐，请扫描餐桌二维码后再结算。',
         showCancel: false
       });
 
@@ -1230,36 +950,25 @@ Page({
       return;
     }
 
-    const items = this.data.cartItems.map(
-      function (item) {
-        return {
-          dishId: item.id,
-          name: item.name,
-          price: item.price,
-          quantity: item.quantity,
-          subtotal: item.subtotal,
-          cartKey: item.cartKey,
-          dishType: item.dishType,
-          packageSelections: item.packageSelections
-        };
-      }
-    );
+    const items = this.data.cartItems.map(function (item) {
+      return {
+        dishId: item.id,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+        subtotal: item.subtotal,
+        cartKey: item.cartKey,
+        dishType: item.dishType,
+        packageSelections: item.packageSelections
+      };
+    });
 
-    const hasInvalidDish = items.some(
-      function (item) {
-        return (
-          item.dishId === null ||
-          item.dishId === undefined ||
-          isNaN(Number(item.dishId))
-        );
-      }
-    );
+    const hasInvalidDish = items.some(function (item) {
+      return item.dishId === null || item.dishId === undefined || isNaN(Number(item.dishId));
+    });
 
     if (hasInvalidDish) {
-      console.error(
-        '[进入结算失败] 菜品缺少有效ID',
-        items
-      );
+      logger.error('[进入结算失败] 菜品缺少有效ID', items);
 
       wx.showToast({
         title: '菜品数据异常，请重新加载菜单',
@@ -1279,34 +988,22 @@ Page({
        * 只有后端验证成功的餐桌
        * 才能进入结算数据。
        */
-      tableInfo:
-        this.data.currentTable
-          ? {
-            id:
-              this.data.currentTable.id,
-            tableCode:
-              this.data.currentTable
-                .tableCode,
-            tableName:
-              this.data.currentTable
-                .tableName
+      tableInfo: this.data.currentTable
+        ? {
+            id: this.data.currentTable.id,
+            tableCode: this.data.currentTable.tableCode,
+            tableName: this.data.currentTable.tableName
           }
-          : null
+        : null
     };
 
     /*
      * 临时保存结算数据，
      * 确认订单页面会从 Storage 读取。
      */
-    wx.setStorageSync(
-      'checkoutData',
-      checkoutData
-    );
+    wx.setStorageSync('checkoutData', checkoutData);
 
-    console.log(
-      '[进入确认订单]',
-      checkoutData
-    );
+    logger.log('[进入确认订单]', checkoutData);
 
     wx.navigateTo({
       url: '/pages/confirm/index'
@@ -1341,31 +1038,17 @@ Page({
           return;
         }
 
-        const categories =
-          that.data.categories.map(
-            function (category) {
-              const dishes =
-                category.dishes.map(
-                  function (dish) {
-                    return Object.assign(
-                      {},
-                      dish,
-                      {
-                        quantity: 0
-                      }
-                    );
-                  }
-                );
+        const categories = that.data.categories.map(function (category) {
+          const dishes = category.dishes.map(function (dish) {
+            return Object.assign({}, dish, {
+              quantity: 0
+            });
+          });
 
-              return Object.assign(
-                {},
-                category,
-                {
-                  dishes: dishes
-                }
-              );
-            }
-          );
+          return Object.assign({}, category, {
+            dishes: dishes
+          });
+        });
 
         that.setData({
           categories: categories,
@@ -1377,7 +1060,7 @@ Page({
 
         cart.clearCart();
 
-        console.log('[购物车已清空]');
+        logger.log('[购物车已清空]');
 
         wx.showToast({
           title: '购物车已清空',
@@ -1400,7 +1083,7 @@ Page({
   onDishImageError: function (event) {
     const dataset = event.currentTarget.dataset || {};
 
-    console.error('[菜单菜品图片加载失败]', {
+    logger.error('[菜单菜品图片加载失败]', {
       dishId: dataset.dishId,
       dishName: dataset.dishName,
       imageUrl: dataset.imageUrl,

@@ -1,42 +1,40 @@
 package com.restaurant.backend.dto;
 
-import lombok.Data;
-
 import java.util.List;
+import lombok.Data;
 
 @Data
 public class ManagerDishDetailVO {
 
-    private String dishType;
+  private String dishType;
 
-    private Boolean packageDish;
+  private Boolean packageDish;
 
-    private Long id;
+  private Long id;
 
-    private String name;
+  private String name;
 
-    private Double price;
+  private Double price;
 
-    private String description;
+  private String description;
 
-    private String detailDescription;
+  private String detailDescription;
 
-    private String imageUrl;
+  private String imageUrl;
 
-    private Integer status;
+  private Integer status;
 
-    private String statusName;
+  private String statusName;
 
-    private Long categoryId;
+  private Long categoryId;
 
-    private String categoryName;
+  private String categoryName;
 
-    private Integer categoryStatus;
+  private Integer categoryStatus;
 
-    private String categoryStatusName;
+  private String categoryStatusName;
 
-    private Boolean customerVisible;
+  private Boolean customerVisible;
 
-    private List<DishImageVO> images;
-
+  private List<DishImageVO> images;
 }

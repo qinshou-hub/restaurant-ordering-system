@@ -1,3 +1,4 @@
+/** 共享购物车：按菜品与套餐搭配合并数量，持久化并同步当前菜单。 */
 const STORAGE_KEY = 'restaurantSharedCart';
 
 function normalizeId(value) {
@@ -33,11 +34,16 @@ function normalizeSelections(selections) {
 }
 
 function packageCartKey(dishId, selections) {
-  return 'package:' + dishId + ':' + normalizeSelections(selections)
-    .map(function (selection) {
+  return (
+    'package:' +
+    dishId +
+    ':' +
+    normalizeSelections(selections)
+      .map(function (selection) {
         return selection.groupId + '=' + selection.optionId + 'x' + selection.quantity;
-    })
-    .join(':');
+      })
+      .join(':')
+  );
 }
 
 function normalizeItem(item) {
@@ -47,13 +53,9 @@ function normalizeItem(item) {
   if (!id || quantity <= 0) return null;
 
   const dishType = source.dishType === 'PACKAGE' ? 'PACKAGE' : 'NORMAL';
-  const selections = dishType === 'PACKAGE'
-    ? normalizeSelections(source.packageSelections)
-    : [];
+  const selections = dishType === 'PACKAGE' ? normalizeSelections(source.packageSelections) : [];
   return {
-    cartKey: dishType === 'PACKAGE'
-      ? packageCartKey(id, selections)
-      : 'dish:' + id,
+    cartKey: dishType === 'PACKAGE' ? packageCartKey(id, selections) : 'dish:' + id,
     id: id,
     dishType: dishType,
     name: String(source.name || ''),
@@ -71,13 +73,9 @@ function readState() {
   return {
     items: source.map(normalizeItem).filter(Boolean),
     lastPackageSelectionByDishId:
-      stored && stored.lastPackageSelectionByDishId
-        ? stored.lastPackageSelectionByDishId
-        : {},
+      stored && stored.lastPackageSelectionByDishId ? stored.lastPackageSelectionByDishId : {},
     lastPackageCartKeyByDishId:
-      stored && stored.lastPackageCartKeyByDishId
-        ? stored.lastPackageCartKeyByDishId
-        : {}
+      stored && stored.lastPackageCartKeyByDishId ? stored.lastPackageCartKeyByDishId : {}
   };
 }
 
@@ -106,12 +104,19 @@ function getSummary() {
     totalPrice += subtotal;
     return Object.assign({}, item, {
       subtotal: subtotal.toFixed(2),
-      selectionText: item.dishType === 'PACKAGE'
-        ? item.packageSelections.map(function (selection) {
-          return selection.groupName + ': ' + selection.dishName +
-            (selection.quantity > 1 ? ' x' + selection.quantity : '');
-        }).join('; ')
-        : ''
+      selectionText:
+        item.dishType === 'PACKAGE'
+          ? item.packageSelections
+              .map(function (selection) {
+                return (
+                  selection.groupName +
+                  ': ' +
+                  selection.dishName +
+                  (selection.quantity > 1 ? ' x' + selection.quantity : '')
+                );
+              })
+              .join('; ')
+          : ''
     });
   });
   return {
@@ -139,8 +144,7 @@ function changeQuantity(dish, delta) {
   const index = state.items.findIndex(function (item) {
     return item.cartKey === key;
   });
-  const quantity = Math.max(0,
-    (index >= 0 ? state.items[index].quantity : 0) + Number(delta || 0));
+  const quantity = Math.max(0, (index >= 0 ? state.items[index].quantity : 0) + Number(delta || 0));
   if (quantity <= 0) {
     if (index >= 0) state.items.splice(index, 1);
   } else {
@@ -194,8 +198,7 @@ function changePackageItemQuantity(cartKey, delta) {
     return item.cartKey === cartKey && item.dishType === 'PACKAGE';
   });
   if (index < 0) return getSummary();
-  state.items[index].quantity = Math.max(0,
-    state.items[index].quantity + Number(delta || 0));
+  state.items[index].quantity = Math.max(0, state.items[index].quantity + Number(delta || 0));
   state.items[index].updatedAt = Date.now();
   if (state.items[index].quantity <= 0) state.items.splice(index, 1);
   writeState(state.items, state.lastPackageSelectionByDishId, state.lastPackageCartKeyByDishId);
@@ -210,11 +213,13 @@ function subtractLatestPackage(dishId) {
     return item.cartKey === rememberedKey && item.id === id && item.dishType === 'PACKAGE';
   });
   if (remembered) return changePackageItemQuantity(remembered.cartKey, -1);
-  const candidates = state.items.filter(function (item) {
-    return item.id === id && item.dishType === 'PACKAGE';
-  }).sort(function (left, right) {
-    return right.updatedAt - left.updatedAt;
-  });
+  const candidates = state.items
+    .filter(function (item) {
+      return item.id === id && item.dishType === 'PACKAGE';
+    })
+    .sort(function (left, right) {
+      return right.updatedAt - left.updatedAt;
+    });
   return candidates.length > 0
     ? changePackageItemQuantity(candidates[0].cartKey, -1)
     : getSummary();
@@ -222,9 +227,7 @@ function subtractLatestPackage(dishId) {
 
 function getLastPackageSelection(dishId) {
   const state = readState();
-  return normalizeSelections(
-    state.lastPackageSelectionByDishId[String(normalizeId(dishId))]
-  );
+  return normalizeSelections(state.lastPackageSelectionByDishId[String(normalizeId(dishId))]);
 }
 
 function reconcileMenu(categories) {
@@ -235,14 +238,24 @@ function reconcileMenu(categories) {
       dishById[Number(dish.id)] = dish;
     });
   });
-  const next = state.items.filter(function (item) {
-    return Boolean(dishById[item.id]);
-  }).map(function (item) {
-    const latest = dishById[item.id];
-    return Object.assign({}, item, item.dishType === 'PACKAGE'
-      ? { name: latest.name, imageUrl: latest.imageUrl }
-      : { name: latest.name, price: latest.price, imageUrl: latest.imageUrl });
-  });
+  const next = state.items
+    .filter(function (item) {
+      return Boolean(dishById[item.id]);
+    })
+    .map(function (item) {
+      const latest = dishById[item.id];
+      return Object.assign(
+        {},
+        item,
+        item.dishType === 'PACKAGE'
+          ? { name: latest.name, imageUrl: latest.imageUrl }
+          : {
+              name: latest.name,
+              price: latest.price,
+              imageUrl: latest.imageUrl
+            }
+      );
+    });
   writeState(next, state.lastPackageSelectionByDishId, state.lastPackageCartKeyByDishId);
   return getSummary();
 }

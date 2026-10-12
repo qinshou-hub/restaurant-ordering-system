@@ -22,3 +22,17 @@ restaurant:
     dish-image:
       public-url-prefix: /uploads/dishes
       max-file-size: 5242880
+
+# OCR is disabled by default. Credentials stay on the backend;
+# use the mock provider for offline tests and tencent only when explicitly enabled.
+app:
+  ocr:
+    enabled: ${OCR_ENABLED:false}
+    provider: ${OCR_PROVIDER:disabled}
+    max-file-size: ${OCR_MAX_FILE_SIZE:5242880}
+    request-interval-millis: ${OCR_REQUEST_INTERVAL_MILLIS:1500}
+    max-text-blocks: ${OCR_MAX_TEXT_BLOCKS:200}
+    max-total-text-characters: ${OCR_MAX_TOTAL_TEXT_CHARACTERS:20000}
+    tencent-secret-id: ${TENCENTCLOUD_SECRET_ID:}
+    tencent-secret-key: ${TENCENTCLOUD_SECRET_KEY:}
+    tencent-region: ${OCR_TENCENT_REGION:ap-guangzhou}

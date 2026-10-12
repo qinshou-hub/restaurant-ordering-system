@@ -1,3 +1,4 @@
+/** 订单接口：提交、查询及状态操作，后端决定价格、归属和状态。 */
 const requestUtil = require('./request');
 
 /**

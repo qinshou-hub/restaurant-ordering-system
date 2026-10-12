@@ -1,15 +1,9 @@
 package com.restaurant.backend.storage;
 
-public class DishImageStorageException
-        extends RuntimeException {
+public class DishImageStorageException extends RuntimeException {
 
-    public DishImageStorageException(
-            String message,
-            Throwable cause
-    ) {
+  public DishImageStorageException(String message, Throwable cause) {
 
-        super(message, cause);
-
-    }
-
+    super(message, cause);
+  }
 }

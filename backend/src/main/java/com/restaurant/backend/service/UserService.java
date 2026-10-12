@@ -9,414 +9,249 @@ import com.restaurant.backend.entity.User;
 import com.restaurant.backend.exception.BusinessException;
 import com.restaurant.backend.repository.UserRepository;
 import com.restaurant.backend.util.JwtUtil;
-import org.springframework.stereotype.Service;
-
 import java.util.List;
+import org.springframework.stereotype.Service;
 
 @Service
 public class UserService {
 
-    private final UserRepository userRepository;
+  private final UserRepository userRepository;
 
-    private final JwtUtil jwtUtil;
+  private final JwtUtil jwtUtil;
 
-    private final WechatAuthService wechatAuthService;
+  private final WechatAuthService wechatAuthService;
 
-    public UserService(
-            UserRepository userRepository,
-            JwtUtil jwtUtil,
-            WechatAuthService wechatAuthService
-    ) {
+  public UserService(
+      UserRepository userRepository, JwtUtil jwtUtil, WechatAuthService wechatAuthService) {
 
-        this.userRepository = userRepository;
-        this.jwtUtil = jwtUtil;
-        this.wechatAuthService = wechatAuthService;
+    this.userRepository = userRepository;
+    this.jwtUtil = jwtUtil;
+    this.wechatAuthService = wechatAuthService;
+  }
 
+  /**
+   * 开发阶段模拟微信登录。
+   *
+   * <p>openid 由前端测试代码直接提供。 正式环境不能依赖此接口识别真实用户。
+   */
+  public LoginVO mockLogin(MockLoginDTO dto) {
+
+    if (dto == null) {
+
+      throw new BusinessException("登录参数不能为空");
     }
 
-    /**
-     * 开发阶段模拟微信登录。
-     *
-     * openid 由前端测试代码直接提供。
-     * 正式环境不能依赖此接口识别真实用户。
+    if (dto.getOpenid() == null || dto.getOpenid().isBlank()) {
+
+      throw new BusinessException("openid不能为空");
+    }
+
+    return loginOrRegister(dto.getOpenid(), dto.getNickname(), dto.getAvatar());
+  }
+
+  /**
+   * 真实微信小程序登录。
+   *
+   * <p>前端只传 wx.login() 返回的临时 code。 openid 必须由后端向微信服务器换取。
+   */
+  public LoginVO wxLogin(WxLoginDTO dto) {
+
+    if (dto == null) {
+
+      throw new BusinessException("微信登录参数不能为空");
+    }
+
+    if (dto.getCode() == null || dto.getCode().isBlank()) {
+
+      throw new BusinessException("微信登录code不能为空");
+    }
+
+    String openid = wechatAuthService.getOpenid(dto.getCode());
+
+    /*
+     * wx.login 不会直接提供昵称和头像。
+     * 首次注册时先使用默认昵称。
      */
-    public LoginVO mockLogin(MockLoginDTO dto) {
+    return loginOrRegister(openid, null, null);
+  }
 
-        if (dto == null) {
+  /** 统一处理： 根据 openid 登录或自动注册。 */
+  private LoginVO loginOrRegister(String openid, String nickname, String avatar) {
 
-            throw new BusinessException(
-                    "登录参数不能为空"
-            );
+    if (openid == null || openid.isBlank()) {
 
-        }
-
-        if (
-                dto.getOpenid() == null
-                        ||
-                        dto.getOpenid().isBlank()
-        ) {
-
-            throw new BusinessException(
-                    "openid不能为空"
-            );
-
-        }
-
-        return loginOrRegister(
-                dto.getOpenid(),
-                dto.getNickname(),
-                dto.getAvatar()
-        );
-
+      throw new BusinessException("openid不能为空");
     }
 
-    /**
-     * 真实微信小程序登录。
-     *
-     * 前端只传 wx.login() 返回的临时 code。
-     * openid 必须由后端向微信服务器换取。
+    String normalizedOpenid = openid.trim();
+    if (normalizedOpenid.length() > 128
+        || (nickname != null && nickname.length() > 255)
+        || (avatar != null && avatar.length() > 255)) {
+      throw new BusinessException("用户资料长度超出限制");
+    }
+
+    User user = userRepository.findByOpenid(normalizedOpenid);
+
+    /*
+     * 第一次登录，自动创建用户。
      */
-    public LoginVO wxLogin(WxLoginDTO dto) {
+    if (user == null) {
 
-        if (dto == null) {
+      user = new User();
 
-            throw new BusinessException(
-                    "微信登录参数不能为空"
-            );
+      user.setOpenid(normalizedOpenid);
 
+      if (hasText(nickname)) {
+
+        user.setNickname(nickname.trim());
+
+      } else {
+
+        user.setNickname("微信顾客");
+      }
+
+      if (hasText(avatar)) {
+
+        user.setAvatar(avatar.trim());
+      }
+
+      /*
+       * 所有首次微信登录用户
+       * 默认只能是普通顾客。
+       *
+       * 商家和管理员角色必须由后台授权。
+       */
+      user.setRole(UserRole.CUSTOMER);
+
+      user = userRepository.save(user);
+
+    } else {
+
+      /*
+       * 模拟登录可以同步测试昵称和头像。
+       * 真实微信静默登录没有这些资料，
+       * 因此不会覆盖用户现有资料。
+       */
+      boolean changed = false;
+
+      if (hasText(nickname)) {
+
+        String newNickname = nickname.trim();
+
+        if (!newNickname.equals(user.getNickname())) {
+
+          user.setNickname(newNickname);
+
+          changed = true;
         }
+      }
 
-        if (
-                dto.getCode() == null
-                        ||
-                        dto.getCode().isBlank()
-        ) {
+      if (hasText(avatar)) {
 
-            throw new BusinessException(
-                    "微信登录code不能为空"
-            );
+        String newAvatar = avatar.trim();
 
+        if (!newAvatar.equals(user.getAvatar())) {
+
+          user.setAvatar(newAvatar);
+
+          changed = true;
         }
+      }
 
-        String openid =
-                wechatAuthService.getOpenid(
-                        dto.getCode()
-                );
+      if (changed) {
 
-        /*
-         * wx.login 不会直接提供昵称和头像。
-         * 首次注册时先使用默认昵称。
-         */
-        return loginOrRegister(
-                openid,
-                null,
-                null
-        );
-
+        user = userRepository.save(user);
+      }
     }
 
-    /**
-     * 统一处理：
-     * 根据 openid 登录或自动注册。
-     */
-    private LoginVO loginOrRegister(
-            String openid,
-            String nickname,
-            String avatar
-    ) {
+    return buildLoginVO(user);
+  }
 
-        if (openid == null || openid.isBlank()) {
+  /** 构造前端登录结果。 */
+  private LoginVO buildLoginVO(User user) {
 
-            throw new BusinessException(
-                    "openid不能为空"
-            );
+    String token = jwtUtil.generateToken(user);
 
-        }
+    LoginVO loginVO = new LoginVO();
 
-        String normalizedOpenid =
-                openid.trim();
+    loginVO.setToken(token);
 
-        User user =
-                userRepository.findByOpenid(
-                        normalizedOpenid
-                );
+    loginVO.setUser(convertVO(user));
 
-        /*
-         * 第一次登录，自动创建用户。
-         */
-        if (user == null) {
+    return loginVO;
+  }
 
-            user = new User();
+  /** 查询当前登录用户。 */
+  public UserVO getUserById(Long userId) {
 
-            user.setOpenid(
-                    normalizedOpenid
-            );
+    User user = userRepository.findById(userId).orElseThrow(() -> new BusinessException("用户不存在"));
 
-            if (hasText(nickname)) {
+    return convertVO(user);
+  }
 
-                user.setNickname(
-                        nickname.trim()
-                );
+  /** 管理员查询全部用户。 */
+  public List<UserVO> getAllUsers() {
 
-            } else {
+    return userRepository.findAllByOrderByIdAsc().stream().map(this::convertVO).toList();
+  }
 
-                user.setNickname(
-                        "微信顾客"
-                );
+  /** 管理员修改用户角色。 */
+  public UserVO updateUserRole(Long targetUserId, Integer newRole, Long currentAdminId) {
 
-            }
+    if (targetUserId == null) {
 
-            if (hasText(avatar)) {
-
-                user.setAvatar(
-                        avatar.trim()
-                );
-
-            }
-
-            /*
-             * 所有首次微信登录用户
-             * 默认只能是普通顾客。
-             *
-             * 商家和管理员角色必须由后台授权。
-             */
-            user.setRole(
-                    UserRole.CUSTOMER
-            );
-
-            user =
-                    userRepository.save(user);
-
-        } else {
-
-            /*
-             * 模拟登录可以同步测试昵称和头像。
-             * 真实微信静默登录没有这些资料，
-             * 因此不会覆盖用户现有资料。
-             */
-            boolean changed = false;
-
-            if (hasText(nickname)) {
-
-                String newNickname =
-                        nickname.trim();
-
-                if (
-                        !newNickname.equals(
-                                user.getNickname()
-                        )
-                ) {
-
-                    user.setNickname(
-                            newNickname
-                    );
-
-                    changed = true;
-
-                }
-
-            }
-
-            if (hasText(avatar)) {
-
-                String newAvatar =
-                        avatar.trim();
-
-                if (
-                        !newAvatar.equals(
-                                user.getAvatar()
-                        )
-                ) {
-
-                    user.setAvatar(
-                            newAvatar
-                    );
-
-                    changed = true;
-
-                }
-
-            }
-
-            if (changed) {
-
-                user =
-                        userRepository.save(user);
-
-            }
-
-        }
-
-        return buildLoginVO(user);
-
+      throw new BusinessException("用户ID不能为空");
     }
 
-    /**
-     * 构造前端登录结果。
-     */
-    private LoginVO buildLoginVO(User user) {
+    if (newRole == null) {
 
-        String token =
-                jwtUtil.generateToken(user);
-
-        LoginVO loginVO =
-                new LoginVO();
-
-        loginVO.setToken(token);
-
-        loginVO.setUser(
-                convertVO(user)
-        );
-
-        return loginVO;
-
+      throw new BusinessException("用户角色不能为空");
     }
 
-    /**
-     * 查询当前登录用户。
-     */
-    public UserVO getUserById(Long userId) {
+    if (newRole != UserRole.CUSTOMER && newRole != UserRole.MERCHANT && newRole != UserRole.ADMIN) {
 
-        User user =
-                userRepository
-                        .findById(userId)
-                        .orElseThrow(
-                                () ->
-                                        new BusinessException(
-                                                "用户不存在"
-                                        )
-                        );
-
-        return convertVO(user);
-
+      throw new BusinessException("用户角色参数错误");
     }
 
-    /**
-     * 管理员查询全部用户。
-     */
-    public List<UserVO> getAllUsers() {
+    if (targetUserId.equals(currentAdminId)) {
 
-        return userRepository
-                .findAllByOrderByIdAsc()
-                .stream()
-                .map(this::convertVO)
-                .toList();
-
+      throw new BusinessException("不能修改自己的角色");
     }
 
-    /**
-     * 管理员修改用户角色。
-     */
-    public UserVO updateUserRole(
-            Long targetUserId,
-            Integer newRole,
-            Long currentAdminId
-    ) {
+    User user =
+        userRepository.findById(targetUserId).orElseThrow(() -> new BusinessException("用户不存在"));
 
-        if (targetUserId == null) {
+    user.setRole(newRole);
 
-            throw new BusinessException(
-                    "用户ID不能为空"
-            );
+    User savedUser = userRepository.save(user);
 
-        }
+    return convertVO(savedUser);
+  }
 
-        if (newRole == null) {
+  /** 将 User 实体转换为 UserVO。 */
+  private UserVO convertVO(User user) {
 
-            throw new BusinessException(
-                    "用户角色不能为空"
-            );
+    UserVO vo = new UserVO();
 
-        }
+    vo.setId(user.getId());
 
-        if (
-                newRole != UserRole.CUSTOMER
-                        &&
-                        newRole != UserRole.MERCHANT
-                        &&
-                        newRole != UserRole.ADMIN
-        ) {
+    vo.setOpenid(user.getOpenid());
 
-            throw new BusinessException(
-                    "用户角色参数错误"
-            );
+    vo.setNickname(user.getNickname());
 
-        }
+    vo.setAvatar(user.getAvatar());
 
-        if (targetUserId.equals(currentAdminId)) {
+    vo.setRole(user.getRole());
 
-            throw new BusinessException(
-                    "不能修改自己的角色"
-            );
+    vo.setRoleName(UserRole.getName(user.getRole()));
 
-        }
+    vo.setCreateTime(user.getCreateTime());
 
-        User user =
-                userRepository
-                        .findById(targetUserId)
-                        .orElseThrow(
-                                () ->
-                                        new BusinessException(
-                                                "用户不存在"
-                                        )
-                        );
+    return vo;
+  }
 
-        user.setRole(newRole);
+  private boolean hasText(String text) {
 
-        User savedUser =
-                userRepository.save(user);
-
-        return convertVO(savedUser);
-
-    }
-
-    /**
-     * 将 User 实体转换为 UserVO。
-     */
-    private UserVO convertVO(User user) {
-
-        UserVO vo = new UserVO();
-
-        vo.setId(
-                user.getId()
-        );
-
-        vo.setOpenid(
-                user.getOpenid()
-        );
-
-        vo.setNickname(
-                user.getNickname()
-        );
-
-        vo.setAvatar(
-                user.getAvatar()
-        );
-
-        vo.setRole(
-                user.getRole()
-        );
-
-        vo.setRoleName(
-                UserRole.getName(
-                        user.getRole()
-                )
-        );
-
-        vo.setCreateTime(
-                user.getCreateTime()
-        );
-
-        return vo;
-
-    }
-
-    private boolean hasText(String text) {
-
-        return text != null
-                &&
-                !text.isBlank();
-
-    }
-
+    return text != null && !text.isBlank();
+  }
 }

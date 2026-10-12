@@ -1,5 +1,7 @@
-const ENTRY_CONTEXT_KEY =
-  'entryContext';
+/** 启动入口：解析扫码参数，保存餐桌上下文；入口参数不授予角色权限。 */
+const logger = require('./utils/logger');
+
+const ENTRY_CONTEXT_KEY = 'entryContext';
 
 App({
   globalData: {
@@ -10,10 +12,7 @@ App({
    * 小程序首次启动。
    */
   onLaunch: function (options) {
-    this.captureEntryContext(
-      options,
-      'launch'
-    );
+    this.captureEntryContext(options, 'launch');
   },
 
   /**
@@ -23,10 +22,7 @@ App({
    * 也可能从这里取得新的入口参数。
    */
   onShow: function (options) {
-    this.captureEntryContext(
-      options,
-      'show'
-    );
+    this.captureEntryContext(options, 'show');
   },
 
   /**
@@ -38,23 +34,15 @@ App({
    * entry=merchant
    * scene=tableCode%3DA05
    */
-  captureEntryContext: function (
-    options,
-    source
-  ) {
+  captureEntryContext: function (options, source) {
     const safeOptions = options || {};
     const query = safeOptions.query || {};
 
-    const rawCustomScene =
-      query.scene || '';
+    const rawCustomScene = query.scene || '';
 
-    const customScene =
-      safeDecodeURIComponent(
-        rawCustomScene
-      );
+    const customScene = safeDecodeURIComponent(rawCustomScene);
 
-    const sceneParams =
-      parseSceneParams(customScene);
+    const sceneParams = parseSceneParams(customScene);
 
     /*
      * onShow 时若没有任何新的业务参数，
@@ -66,10 +54,7 @@ App({
       Boolean(query.entry) ||
       Boolean(rawCustomScene);
 
-    if (
-      source === 'show' &&
-      !hasBusinessEntry
-    ) {
+    if (source === 'show' && !hasBusinessEntry) {
       return;
     }
 
@@ -80,8 +65,7 @@ App({
        * 微信本身的进入场景值，
        * 例如扫码、搜索、最近使用等。
        */
-      launchScene:
-        safeOptions.scene || null,
+      launchScene: safeOptions.scene || null,
 
       /*
        * 自定义小程序码参数。
@@ -94,36 +78,21 @@ App({
        * merchant 只能表示入口类型，
        * 不能授予商家权限。
        */
-      entry:
-        query.entry ||
-        sceneParams.entry ||
-        '',
+      entry: query.entry || sceneParams.entry || '',
 
       /*
        * 餐桌号。
        */
-      tableCode:
-        query.tableCode ||
-        query.table ||
-        sceneParams.tableCode ||
-        sceneParams.table ||
-        '',
+      tableCode: query.tableCode || query.table || sceneParams.tableCode || sceneParams.table || '',
 
       capturedAt: Date.now()
     };
 
-    this.globalData.entryContext =
-      entryContext;
+    this.globalData.entryContext = entryContext;
 
-    wx.setStorageSync(
-      ENTRY_CONTEXT_KEY,
-      entryContext
-    );
+    wx.setStorageSync(ENTRY_CONTEXT_KEY, entryContext);
 
-    console.log(
-      '[小程序启动参数]',
-      entryContext
-    );
+    logger.log('[小程序启动参数]', entryContext);
   }
 });
 
@@ -140,10 +109,7 @@ function safeDecodeURIComponent(value) {
   try {
     return decodeURIComponent(text);
   } catch (error) {
-    console.warn(
-      '[启动参数解码失败]',
-      error
-    );
+    logger.warn('[启动参数解码失败]', error);
 
     return text;
   }
@@ -159,50 +125,34 @@ function safeDecodeURIComponent(value) {
  */
 function parseSceneParams(sceneText) {
   const result = {};
-  const text = String(
-    sceneText || ''
-  ).trim();
+  const text = String(sceneText || '').trim();
 
   if (!text) {
     return result;
   }
 
   if (text.indexOf('table_') === 0) {
-    result.tableCode =
-      text.substring('table_'.length);
+    result.tableCode = text.substring('table_'.length);
 
     return result;
   }
 
-  text.split('&').forEach(
-    function (part) {
-      const separatorIndex =
-        part.indexOf('=');
+  text.split('&').forEach(function (part) {
+    const separatorIndex = part.indexOf('=');
 
-      if (separatorIndex <= 0) {
-        return;
-      }
-
-      const key =
-        safeDecodeURIComponent(
-          part.substring(
-            0,
-            separatorIndex
-          )
-        );
-
-      const value =
-        safeDecodeURIComponent(
-          part.substring(
-            separatorIndex + 1
-          )
-        );
-
-      if (key) {
-        result[key] = value;
-      }
+    if (separatorIndex <= 0) {
+      return;
     }
-  );
+
+    const key = safeDecodeURIComponent(part.substring(0, separatorIndex));
+
+    const value = safeDecodeURIComponent(part.substring(separatorIndex + 1));
+
+    // 二维码只接受已定义的入口字段，避免外部参数修改对象原型或注入无关状态。
+    if (['tableCode', 'table', 'entry'].indexOf(key) >= 0) {
+      result[key] = value;
+    }
+  });
 
   return result;
 }

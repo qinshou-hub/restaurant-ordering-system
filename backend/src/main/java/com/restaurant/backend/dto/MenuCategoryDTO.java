@@ -1,48 +1,18 @@
 package com.restaurant.backend.dto;
 
-import java.util.List;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import java.util.List;
+import lombok.Getter;
+import lombok.Setter;
 
-@JsonPropertyOrder({
-        "id",
-        "name",
-        "dishes"
-})
+@JsonPropertyOrder({"id", "name", "dishes"})
+@Getter
+@Setter
 public class MenuCategoryDTO {
 
-    private Long id;
+  private Long id;
 
-    private String name;
+  private String name;
 
-    private List<MenuDishDTO> dishes;
-
-
-    public Long getId() {
-        return id;
-    }
-
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-
-    public String getName() {
-        return name;
-    }
-
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-
-    public List<MenuDishDTO> getDishes() {
-        return dishes;
-    }
-
-
-    public void setDishes(List<MenuDishDTO> dishes) {
-        this.dishes = dishes;
-    }
+  private List<MenuDishDTO> dishes;
 }

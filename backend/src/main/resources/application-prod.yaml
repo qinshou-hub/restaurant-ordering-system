@@ -29,5 +29,7 @@ restaurant:
       root-directory: ${DISH_IMAGE_UPLOAD_DIR}
 
 app:
+  payment:
+    mock-enabled: false
   auth:
     mock-login-enabled: false

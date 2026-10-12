@@ -1,16 +1,15 @@
 package com.restaurant.backend.repository;
 
 import com.restaurant.backend.entity.DishPackageOption;
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
+public interface DishPackageOptionRepository extends JpaRepository<DishPackageOption, Long> {
 
-public interface DishPackageOptionRepository
-        extends JpaRepository<DishPackageOption, Long> {
-
-    @Query("""
+  @Query(
+      """
             select option
             from DishPackageOption option
             join fetch option.group packageGroup
@@ -19,6 +18,7 @@ public interface DishPackageOptionRepository
             where packageGroup.id in :groupIds
               and option.status = 1
               and optionDish.status = 1
+              and optionDish.dishType = com.restaurant.backend.common.DishType.NORMAL
               and optionCategory.status = 1
             order by packageGroup.sortOrder asc,
                      packageGroup.id asc,
@@ -26,11 +26,10 @@ public interface DishPackageOptionRepository
                      option.sortOrder asc,
                      option.id asc
             """)
-    List<DishPackageOption> findAvailableByGroupIds(
-            @Param("groupIds") List<Long> groupIds
-    );
+  List<DishPackageOption> findAvailableByGroupIds(@Param("groupIds") List<Long> groupIds);
 
-    @Query("""
+  @Query(
+      """
             select option
             from DishPackageOption option
             join fetch option.group packageGroup
@@ -41,7 +40,5 @@ public interface DishPackageOptionRepository
                      option.sortOrder asc,
                      option.id asc
             """)
-    List<DishPackageOption> findManagerByGroupIds(
-            @Param("groupIds") List<Long> groupIds
-    );
+  List<DishPackageOption> findManagerByGroupIds(@Param("groupIds") List<Long> groupIds);
 }

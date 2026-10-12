@@ -1,3 +1,4 @@
+/* 菜品、图片、OCR 与套餐管理：布局、状态和交互样式。 */
 .page {
     min-height: 100vh;
     box-sizing: border-box;
@@ -429,6 +430,300 @@
   
   .field-count {
     text-align: right;
+  }
+
+  .ocr-assist {
+    padding: 20rpx;
+    border: 2rpx solid #d9e8ff;
+    border-radius: 16rpx;
+    background: #f7fbff;
+  }
+
+  .ocr-assist-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14rpx;
+  }
+
+  .ocr-assist-header > view {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ocr-title {
+    margin-bottom: 4rpx;
+    font-weight: bold;
+    color: #245b9e;
+  }
+
+  .ocr-select-button {
+    flex-shrink: 0;
+    margin: 0;
+    color: #1677ff;
+  }
+
+  .ocr-image-card {
+    margin-top: 18rpx;
+    overflow: hidden;
+    border: 1rpx solid #dce7f2;
+    border-radius: 14rpx;
+    background: #ffffff;
+  }
+
+  .ocr-image-stage {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    background: #20242b;
+  }
+
+  .ocr-preview-image {
+    display: block;
+    width: 100%;
+  }
+
+  .ocr-image-dim {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(0, 0, 0, 0.48);
+    pointer-events: none;
+  }
+
+  .ocr-region {
+    position: absolute;
+    z-index: 2;
+    box-sizing: border-box;
+    display: block;
+    min-width: 34rpx;
+    min-height: 30rpx;
+    padding: 2rpx 4rpx;
+    border: 2rpx solid rgba(255, 224, 92, 0.98);
+    border-radius: 5rpx;
+    background: rgba(255, 248, 207, 0.94);
+    color: #202020;
+    font-size: 18rpx;
+    line-height: 1.2;
+    text-align: left;
+    white-space: normal;
+    text-overflow: clip;
+    box-shadow: 0 0 8rpx rgba(255, 222, 76, 0.45);
+  }
+
+  .ocr-region-selected {
+    z-index: 3;
+    border: 3rpx solid #00bd70;
+    background: rgba(220, 255, 238, 0.98);
+    box-shadow: 0 0 0 4rpx rgba(0, 189, 112, 0.3), 0 0 14rpx rgba(0, 189, 112, 0.75);
+  }
+
+  .ocr-scan-line {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 5rpx;
+    background: #37f2a1;
+    box-shadow: 0 0 18rpx 7rpx rgba(55, 242, 161, 0.7);
+    animation: ocr-scan-move 2s ease-in-out infinite;
+  }
+
+  @keyframes ocr-scan-move {
+    0% { top: 0; opacity: 0.35; }
+    50% { opacity: 1; }
+    100% { top: 100%; opacity: 0.45; }
+  }
+
+  .ocr-scan-status {
+    position: absolute;
+    z-index: 5;
+    top: 14rpx;
+    right: 14rpx;
+    padding: 9rpx 16rpx;
+    border-radius: 28rpx;
+    background: rgba(18, 24, 32, 0.76);
+    color: #ffffff;
+    font-size: 21rpx;
+  }
+
+  .ocr-scan-success {
+    background: rgba(0, 157, 91, 0.92);
+  }
+
+  .ocr-scan-error {
+    background: rgba(180, 47, 47, 0.9);
+  }
+
+  .ocr-selected-actions,
+  .ocr-fallback-list {
+    padding: 18rpx;
+    border-top: 1rpx solid #edf0f4;
+  }
+
+  .ocr-selected-label {
+    margin-bottom: 12rpx;
+    color: #555555;
+    font-size: 22rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ocr-action-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10rpx;
+  }
+
+  .ocr-action-buttons text {
+    padding: 12rpx 18rpx;
+    border: 1rpx solid #c9e5d7;
+    border-radius: 28rpx;
+    background: #effbf5;
+    color: #078d55;
+    font-size: 22rpx;
+  }
+
+  .ocr-fallback-title {
+    margin-bottom: 12rpx;
+    color: #888888;
+    font-size: 21rpx;
+  }
+
+  .ocr-fallback-item {
+    padding: 14rpx;
+    margin-top: 10rpx;
+    border: 1rpx solid #e3eaf4;
+    border-radius: 10rpx;
+    background: #ffffff;
+    color: #444444;
+    font-size: 23rpx;
+  }
+
+  .ocr-fallback-selected {
+    border-color: #00bd70;
+    background: #effbf5;
+  }
+
+  .ocr-result-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14rpx 18rpx;
+    color: #888888;
+    font-size: 21rpx;
+  }
+
+  .ocr-clear {
+    color: #888888;
+    font-size: 21rpx;
+  }
+
+  .ocr-zoom-open {
+    color: #ffffff;
+    background: #078d55;
+    border-radius: 24rpx;
+    padding: 9rpx 18rpx;
+    font-size: 21rpx;
+  }
+
+  .ocr-zoom-mask {
+    position: fixed;
+    z-index: 9999;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    background: #15191f;
+  }
+
+  .ocr-zoom-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 100rpx;
+    padding: 0 24rpx;
+    color: #ffffff;
+    border-bottom: 1rpx solid rgba(255, 255, 255, 0.12);
+  }
+
+  .ocr-zoom-title {
+    font-size: 27rpx;
+    font-weight: bold;
+  }
+
+  .ocr-zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+  }
+
+  .ocr-zoom-controls text {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58rpx;
+    height: 58rpx;
+    border-radius: 50%;
+    background: #303740;
+    color: #ffffff;
+    font-size: 32rpx;
+  }
+
+  .ocr-zoom-controls .ocr-zoom-scale {
+    width: auto;
+    min-width: 72rpx;
+    background: transparent;
+    font-size: 22rpx;
+  }
+
+  .ocr-zoom-close {
+    color: #72e6ad;
+    font-size: 24rpx;
+  }
+
+  .ocr-zoom-scroll {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    background: #252a31;
+  }
+
+  .ocr-zoom-stage {
+    position: relative;
+    overflow: hidden;
+    background: #252a31;
+  }
+
+  .ocr-zoom-fallback {
+    padding: 18rpx 22rpx;
+    background: #ffffff;
+  }
+
+  .ocr-zoom-footer {
+    flex-shrink: 0;
+    padding: 18rpx 20rpx calc(20rpx + env(safe-area-inset-bottom));
+    background: #ffffff;
+  }
+
+  .ocr-zoom-footer .ocr-selected-label {
+    color: #333333;
+  }
+
+  .ocr-zoom-hint {
+    flex-shrink: 0;
+    padding: 22rpx 18rpx calc(22rpx + env(safe-area-inset-bottom));
+    color: #dddddd;
+    text-align: center;
+    font-size: 22rpx;
   }
 
   .image-manager {

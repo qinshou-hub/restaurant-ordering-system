@@ -1,5 +1,5 @@
-const requestUtil =
-  require('./request');
+/** 分类接口：查询、新增、修改、启停与排序。 */
+const requestUtil = require('./request');
 
 /**
  * 商家查询全部分类。
@@ -33,14 +33,9 @@ function addCategory(categoryData) {
  *
  * PUT /api/categories/{id}
  */
-function updateCategory(
-  categoryId,
-  categoryData
-) {
+function updateCategory(categoryId, categoryData) {
   return requestUtil.request({
-    url:
-      '/api/categories/' +
-      categoryId,
+    url: '/api/categories/' + categoryId,
     method: 'PUT',
     needAuth: true,
     data: categoryData
@@ -54,10 +49,7 @@ function updateCategory(
  */
 function upCategory(categoryId) {
   return requestUtil.request({
-    url:
-      '/api/categories/' +
-      categoryId +
-      '/up',
+    url: '/api/categories/' + categoryId + '/up',
     method: 'PUT',
     needAuth: true
   });
@@ -70,10 +62,7 @@ function upCategory(categoryId) {
  */
 function downCategory(categoryId) {
   return requestUtil.request({
-    url:
-      '/api/categories/' +
-      categoryId +
-      '/down',
+    url: '/api/categories/' + categoryId + '/down',
     method: 'PUT',
     needAuth: true
   });
@@ -96,21 +85,15 @@ function sortCategories(categoryIds) {
 }
 
 module.exports = {
-  getManageCategories:
-    getManageCategories,
+  getManageCategories: getManageCategories,
 
-  addCategory:
-    addCategory,
+  addCategory: addCategory,
 
-  updateCategory:
-    updateCategory,
+  updateCategory: updateCategory,
 
-  upCategory:
-    upCategory,
+  upCategory: upCategory,
 
-  downCategory:
-    downCategory,
+  downCategory: downCategory,
 
-  sortCategories:
-    sortCategories
+  sortCategories: sortCategories
 };

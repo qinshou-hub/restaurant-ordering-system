@@ -1,21 +1,19 @@
-const auth =
-  require('../../utils/auth');
+/** 登录入口：验证身份并按后端角色路由；开发面板只在开发版可用。 */
+const logger = require('../../utils/logger');
 
-const config =
-  require('../../config');
+const auth = require('../../utils/auth');
 
-const roleRouter =
-  require('../../utils/role-router');
+const config = require('../../config');
+
+const roleRouter = require('../../utils/role-router');
 
 Page({
   data: {
     loading: false,
 
-    devMode:
-      config.DEV_MODE,
+    devMode: config.DEV_MODE,
 
-    envVersion:
-      config.ENV_VERSION,
+    envVersion: config.ENV_VERSION,
 
     /*
      * 是否显示开发测试面板。
@@ -51,15 +49,12 @@ Page({
      * 可以强制停留在开发测试面板，
      * 不执行自动跳转。
      */
-    const forceDevPanel =
-      config.DEV_MODE &&
-      String(safeOptions.dev) === '1';
+    const forceDevPanel = config.DEV_MODE && String(safeOptions.dev) === '1';
 
     if (forceDevPanel) {
       this.setData({
         showDevPanel: true,
-        message:
-          '已进入开发模式测试面板'
+        message: '已进入开发模式测试面板'
       });
 
       this.loadCurrentUserForPanel();
@@ -80,66 +75,50 @@ Page({
       loading: true,
       showDevPanel: false,
       errorMessage: '',
-      message:
-        '正在检查登录状态和用户角色……'
+      message: '正在检查登录状态和用户角色……'
     });
 
     auth
       .ensureLogin()
       .then(function (user) {
-        console.log(
+        logger.log(
           '[启动登录验证成功]',
-          '用户ID=' + String(user && user.id || ''),
-          '角色=' + String(user && user.role || '')
+          '用户ID=' + String((user && user.id) || ''),
+          '角色=' + String((user && user.role) || '')
         );
 
         that.setData({
           user: user,
-          message:
-            '身份验证成功，正在进入对应页面……'
+          message: '身份验证成功，正在进入对应页面……'
         });
 
-        return roleRouter
-          .routeByUser(user);
+        return roleRouter.routeByUser(user);
       })
       .catch(function (error) {
-        console.error(
-          '[启动流程停止]',
-          summarizeError(error)
-        );
+        logger.error('[启动流程停止]', summarizeError(error));
 
         /*
          * 开发模式没有Token：
          * 显示模拟登录面板。
          */
-        if (
-          config.DEV_MODE &&
-          error &&
-          error.code ===
-          'DEV_LOGIN_REQUIRED'
-        ) {
+        if (config.DEV_MODE && error && error.code === 'DEV_LOGIN_REQUIRED') {
           that.refreshLocalState();
 
           that.setData({
             loading: false,
             showDevPanel: true,
             errorMessage: '',
-            message:
-              '请选择开发测试身份'
+            message: '请选择开发测试身份'
           });
 
           return;
         }
 
-        const message =
-          error && error.message
-            ? error.message
-            : '小程序启动失败';
+        const message = error && error.message ? error.message : '小程序启动失败';
 
         that.setData({
           loading: false,
-          showDevPanel:
-            config.DEV_MODE,
+          showDevPanel: config.DEV_MODE,
           errorMessage: message,
           message: message
         });
@@ -150,25 +129,19 @@ Page({
    * 顾客模拟登录并自动跳转。
    */
   startCustomerLogin: function () {
-    this.runMockLogin(
-      auth.mockCustomerLogin,
-      '顾客'
-    );
+    this.runMockLogin(auth.mockCustomerLogin, '顾客');
   },
 
   /**
    * 商家模拟登录并自动跳转。
    */
   startMerchantLogin: function () {
-    this.runMockLogin(
-      auth.mockMerchantLogin,
-      '商家'
-    );
+    this.runMockLogin(auth.mockMerchantLogin, '商家');
   },
 
   /**
- * 使用测试号进行真实微信登录。
- */
+   * 使用测试号进行真实微信登录。
+   */
   startWechatLogin: function () {
     const that = this;
 
@@ -186,44 +159,34 @@ Page({
     auth
       .wxLogin()
       .then(function () {
-        console.log(
-          '[真实微信登录成功]'
-        );
+        logger.log('[真实微信登录成功]');
 
         that.refreshLocalState();
 
         that.setData({
-          message:
-            '微信登录成功，正在验证用户身份……'
+          message: '微信登录成功，正在验证用户身份……'
         });
 
         return auth.getCurrentUser();
       })
       .then(function (user) {
-        console.log(
+        logger.log(
           '[真实微信身份验证成功]',
-          '用户ID=' + String(user && user.id || ''),
-          '角色=' + String(user && user.role || '')
+          '用户ID=' + String((user && user.id) || ''),
+          '角色=' + String((user && user.role) || '')
         );
 
         that.setData({
           user: user,
-          message:
-            '身份验证成功，正在自动进入……'
+          message: '身份验证成功，正在自动进入……'
         });
 
         return roleRouter.routeByUser(user);
       })
       .catch(function (error) {
-        console.error(
-          '[真实微信登录失败]',
-          summarizeError(error)
-        );
+        logger.error('[真实微信登录失败]', summarizeError(error));
 
-        const message =
-          error && error.message
-            ? error.message
-            : '真实微信登录失败';
+        const message = error && error.message ? error.message : '真实微信登录失败';
 
         that.refreshLocalState();
 
@@ -245,10 +208,7 @@ Page({
   /**
    * 执行指定模拟登录。
    */
-  runMockLogin: function (
-    loginFunction,
-    roleLabel
-  ) {
+  runMockLogin: function (loginFunction, roleLabel) {
     const that = this;
 
     if (!config.DEV_MODE) {
@@ -263,26 +223,18 @@ Page({
     that.setData({
       loading: true,
       errorMessage: '',
-      message:
-        '正在进行' +
-        roleLabel +
-        '模拟登录……',
+      message: '正在进行' + roleLabel + '模拟登录……',
       user: null
     });
 
     loginFunction()
       .then(function () {
-        console.log(
-          '[' +
-          roleLabel +
-          '模拟登录成功]'
-        );
+        logger.log('[' + roleLabel + '模拟登录成功]');
 
         that.refreshLocalState();
 
         that.setData({
-          message:
-            '登录成功，正在读取后端角色……'
+          message: '登录成功，正在读取后端角色……'
         });
 
         /*
@@ -294,26 +246,15 @@ Page({
       .then(function (user) {
         that.setData({
           user: user,
-          message:
-            '身份验证成功，正在自动进入……'
+          message: '身份验证成功，正在自动进入……'
         });
 
-        return roleRouter
-          .routeByUser(user);
+        return roleRouter.routeByUser(user);
       })
       .catch(function (error) {
-        console.error(
-          '[' +
-          roleLabel +
-          '登录失败]',
-          summarizeError(error)
-        );
+        logger.error('[' + roleLabel + '登录失败]', summarizeError(error));
 
-        const message =
-          error && error.message
-            ? error.message
-            : roleLabel +
-            '登录失败';
+        const message = error && error.message ? error.message : roleLabel + '登录失败';
 
         that.refreshLocalState();
 
@@ -351,8 +292,7 @@ Page({
     that.setData({
       loading: true,
       errorMessage: '',
-      message:
-        '正在验证当前Token……'
+      message: '正在验证当前Token……'
     });
 
     auth
@@ -363,8 +303,7 @@ Page({
         that.setData({
           loading: false,
           user: user,
-          message:
-            '当前Token有效'
+          message: '当前Token有效'
         });
 
         wx.showToast({
@@ -373,12 +312,9 @@ Page({
         });
       })
       .catch(function (error) {
-        const message =
-          error && error.message
-            ? error.message
-            : 'Token验证失败';
+        const message = error && error.message ? error.message : 'Token验证失败';
 
-        auth.clearLogin();
+        if (error && error.statusCode === 401) auth.clearLogin();
 
         that.refreshLocalState();
 
@@ -414,8 +350,7 @@ Page({
     that.setData({
       loading: true,
       errorMessage: '',
-      message:
-        '正在识别当前用户角色……'
+      message: '正在识别当前用户角色……'
     });
 
     auth
@@ -423,18 +358,13 @@ Page({
       .then(function (user) {
         that.setData({
           user: user,
-          message:
-            '角色识别成功，正在进入……'
+          message: '角色识别成功，正在进入……'
         });
 
-        return roleRouter
-          .routeByUser(user);
+        return roleRouter.routeByUser(user);
       })
       .catch(function (error) {
-        const message =
-          error && error.message
-            ? error.message
-            : '角色识别失败';
+        const message = error && error.message ? error.message : '角色识别失败';
 
         that.setData({
           loading: false,
@@ -461,8 +391,7 @@ Page({
       loading: false,
       user: null,
       errorMessage: '',
-      message:
-        '本地登录状态已清除'
+      message: '本地登录状态已清除'
     });
 
     wx.showToast({
@@ -492,8 +421,7 @@ Page({
       loading: false,
       showDevPanel: true,
       errorMessage: '',
-      message:
-        '已打开开发测试面板'
+      message: '已打开开发测试面板'
     });
 
     this.loadCurrentUserForPanel();
@@ -517,8 +445,7 @@ Page({
 
         that.setData({
           user: user,
-          message:
-            '已读取当前Token用户'
+          message: '已读取当前Token用户'
         });
       })
       .catch(function () {
@@ -528,8 +455,7 @@ Page({
 
         that.setData({
           user: null,
-          message:
-            '原Token已失效，请重新登录'
+          message: '原Token已失效，请重新登录'
         });
       });
   },
@@ -540,20 +466,14 @@ Page({
   refreshLocalState: function () {
     const token = auth.getToken();
 
-    const entryContext =
-      wx.getStorageSync(
-        'entryContext'
-      ) || {
-        entry: '',
-        tableCode: '',
-        customScene: ''
-      };
+    const entryContext = wx.getStorageSync('entryContext') || {
+      entry: '',
+      tableCode: '',
+      customScene: ''
+    };
 
     this.setData({
-      tokenStatus:
-        token
-          ? '已保存（内容已隐藏）'
-          : '未保存',
+      tokenStatus: token ? '已保存（内容已隐藏）' : '未保存',
 
       entryContext: entryContext
     });
@@ -582,7 +502,5 @@ function summarizeError(error) {
     parts.push('message=' + String(error.message));
   }
 
-  return parts.length
-    ? parts.join(', ')
-    : '请求失败';
+  return parts.length ? parts.join(', ') : '请求失败';
 }

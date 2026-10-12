@@ -38,6 +38,17 @@ SPRING_PROFILES_ACTIVE=prod
 |---|---:|---|
 | `SERVER_PORT` | `8080` | 后端 HTTP 监听端口 |
 | `JWT_EXPIRATION` | `86400000` | JWT 有效期，单位毫秒 |
+| `OCR_ENABLED` | `false` | OCR 功能开关；真实联调前显式开启 |
+| `OCR_PROVIDER` | `disabled` | `disabled`、`mock` 或 `tencent` |
+| `OCR_MAX_FILE_SIZE` | `5242880` | OCR 临时图片最大字节数 |
+| `OCR_REQUEST_INTERVAL_MILLIS` | `1500` | 单账号 OCR 最小请求间隔 |
+| `OCR_MAX_TEXT_BLOCKS` | `200` | 单次识别最多返回文字块数 |
+| `OCR_MAX_TOTAL_TEXT_CHARACTERS` | `20000` | 单次识别最多返回文字字符数 |
+| `OCR_TENCENT_REGION` | `ap-guangzhou` | 腾讯云 OCR 请求地域 |
+| `TENCENTCLOUD_SECRET_ID` | 无 | 腾讯云 SecretId，仅后端进程读取 |
+| `TENCENTCLOUD_SECRET_KEY` | 无 | 腾讯云 SecretKey，仅后端进程读取 |
+
+真实腾讯云 OCR 的开通、计费保护和人工测试步骤见 [OCR 人工测试指南](ocr-manual-test.md)。不要把 SecretId/SecretKey 填入 `.env.example`、小程序或聊天记录。
 
 ## Windows PowerShell 临时配置
 

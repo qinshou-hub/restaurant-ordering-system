@@ -5,12 +5,11 @@ import lombok.Data;
 @Data
 public class DishImageVO {
 
-    private Long id;
+  private Long id;
 
-    private String imageUrl;
+  private String imageUrl;
 
-    private Integer sortOrder;
+  private Integer sortOrder;
 
-    private Boolean cover;
-
+  private Boolean cover;
 }

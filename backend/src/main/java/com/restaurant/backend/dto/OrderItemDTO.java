@@ -1,29 +1,20 @@
 package com.restaurant.backend.dto;
 
-
-import lombok.Data;
-
 import java.util.List;
-
+import lombok.Data;
 
 @Data
 public class OrderItemDTO {
 
+  private Long dishId;
 
-    private Long dishId;
+  private String dishName;
 
+  private Double price;
 
-    private String dishName;
+  private Integer quantity;
 
+  private String dishType;
 
-    private Double price;
-
-
-    private Integer quantity;
-
-    private String dishType;
-
-    private List<OrderItemOptionDTO> packageSelections;
-
-
+  private List<OrderItemOptionDTO> packageSelections;
 }

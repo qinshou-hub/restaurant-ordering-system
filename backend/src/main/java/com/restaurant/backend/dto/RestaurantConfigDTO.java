@@ -5,13 +5,10 @@ import lombok.Data;
 @Data
 public class RestaurantConfigDTO {
 
-    /**
-     * 订单模式：
-     *
-     * 0 = 仅桌号点餐
-     * 1 = 仅到店取餐
-     * 2 = 两种都支持
-     */
-    private Integer orderMode;
-
+  /**
+   * 订单模式：
+   *
+   * <p>0 = 仅桌号点餐 1 = 仅到店取餐 2 = 两种都支持
+   */
+  private Integer orderMode;
 }

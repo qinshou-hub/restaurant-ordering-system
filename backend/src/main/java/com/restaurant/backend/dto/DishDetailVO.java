@@ -1,35 +1,31 @@
 package com.restaurant.backend.dto;
 
-import lombok.Data;
-
 import java.util.List;
+import lombok.Data;
 
 @Data
 public class DishDetailVO {
 
-    private String dishType;
+  private String dishType;
 
-    private Boolean packageDish;
+  private Boolean packageDish;
 
-    private Long id;
+  private Long id;
 
-    private String name;
+  private String name;
 
-    private Double price;
+  private Double price;
 
-    private String description;
+  private String description;
 
-    private String detailDescription;
+  private String detailDescription;
 
-    private Long categoryId;
+  private Long categoryId;
 
-    private String categoryName;
+  private String categoryName;
 
-    /**
-     * 兼容现有菜单和旧菜品数据的封面地址。
-     */
-    private String imageUrl;
+  /** 兼容现有菜单和旧菜品数据的封面地址。 */
+  private String imageUrl;
 
-    private List<DishImageVO> images;
-
+  private List<DishImageVO> images;
 }

@@ -1,4 +1,8 @@
+/** 顾客订单：展示本人订单并请求支付或取消；订单归属由后端强制检查。 */
+const logger = require('../../utils/logger');
+
 const orderApi = require('../../utils/order');
+const config = require('../../config');
 
 Page({
   data: {
@@ -37,15 +41,11 @@ Page({
     orderApi
       .getMyOrders()
       .then(function (orders) {
-        const sourceOrders = Array.isArray(orders)
-          ? orders
-          : [];
+        const sourceOrders = Array.isArray(orders) ? orders : [];
 
-        const normalizedOrders = sourceOrders.map(
-          function (order) {
-            return that.normalizeOrder(order);
-          }
-        );
+        const normalizedOrders = sourceOrders.map(function (order) {
+          return that.normalizeOrder(order);
+        });
 
         that.setData({
           loading: false,
@@ -56,10 +56,7 @@ Page({
         wx.stopPullDownRefresh();
       })
       .catch(function (error) {
-        const message =
-          error && error.message
-            ? error.message
-            : '刷新失败';
+        const message = error && error.message ? error.message : '刷新失败';
 
         wx.showToast({
           title: message,
@@ -115,17 +112,13 @@ Page({
     orderApi
       .getMyOrders()
       .then(function (orders) {
-        console.log('[我的订单加载成功]', orders);
+        logger.log('[我的订单加载成功]', orders);
 
-        const sourceOrders = Array.isArray(orders)
-          ? orders
-          : [];
+        const sourceOrders = Array.isArray(orders) ? orders : [];
 
-        const normalizedOrders = sourceOrders.map(
-          function (order) {
-            return that.normalizeOrder(order);
-          }
-        );
+        const normalizedOrders = sourceOrders.map(function (order) {
+          return that.normalizeOrder(order);
+        });
 
         that.setData({
           loading: false,
@@ -134,12 +127,9 @@ Page({
         });
       })
       .catch(function (error) {
-        console.error('[我的订单加载失败]', error);
+        logger.error('[我的订单加载失败]', error);
 
-        const message =
-          error && error.message
-            ? error.message
-            : '订单加载失败';
+        const message = error && error.message ? error.message : '订单加载失败';
 
         that.setData({
           loading: false,
@@ -167,9 +157,7 @@ Page({
   normalizeOrder: function (order) {
     const status = Number(order.status);
 
-    const sourceItems = Array.isArray(order.items)
-      ? order.items
-      : [];
+    const sourceItems = Array.isArray(order.items) ? order.items : [];
 
     const items = sourceItems.map(function (item) {
       const price = Number(item.price) || 0;
@@ -177,28 +165,22 @@ Page({
 
       return Object.assign({}, item, {
         priceText: price.toFixed(2),
-        subtotalText: (
-          price * quantity
-        ).toFixed(2)
+        subtotalText: (price * quantity).toFixed(2)
       });
     });
 
     return Object.assign({}, order, {
       status: status,
 
-      totalPriceText: (
-        Number(order.totalPrice) || 0
-      ).toFixed(2),
+      totalPriceText: (Number(order.totalPrice) || 0).toFixed(2),
 
       items: items,
 
       // 只有待支付订单可以支付
-      canPay: status === 0,
+      canPay: config.DEV_MODE && status === 0,
 
       // 当前后端规则：待支付或已支付可以取消
-      canCancel:
-        status === 0 ||
-        status === 1
+      canCancel: status === 0 || (config.DEV_MODE && status === 1)
     });
   },
 
@@ -206,9 +188,7 @@ Page({
    * 点击支付
    */
   handlePay: function (event) {
-    const orderId = Number(
-      event.currentTarget.dataset.id
-    );
+    const orderId = Number(event.currentTarget.dataset.id);
 
     if (isNaN(orderId)) {
       wx.showToast({
@@ -253,7 +233,7 @@ Page({
     orderApi
       .payOrder(orderId)
       .then(function (order) {
-        console.log('[订单支付成功]', order);
+        logger.log('[订单支付成功]', order);
 
         that.setData({
           operatingId: null,
@@ -268,7 +248,7 @@ Page({
         that.loadOrders();
       })
       .catch(function (error) {
-        console.error('[订单支付失败]', error);
+        logger.error('[订单支付失败]', error);
 
         that.setData({
           operatingId: null,
@@ -276,10 +256,7 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '支付失败',
+          title: error && error.message ? error.message : '支付失败',
           icon: 'none',
           duration: 3000
         });
@@ -290,9 +267,7 @@ Page({
    * 点击取消订单
    */
   handleCancel: function (event) {
-    const orderId = Number(
-      event.currentTarget.dataset.id
-    );
+    const orderId = Number(event.currentTarget.dataset.id);
 
     if (isNaN(orderId)) {
       wx.showToast({
@@ -337,7 +312,7 @@ Page({
     orderApi
       .cancelOrder(orderId)
       .then(function (order) {
-        console.log('[订单取消成功]', order);
+        logger.log('[订单取消成功]', order);
 
         that.setData({
           operatingId: null,
@@ -352,7 +327,7 @@ Page({
         that.loadOrders();
       })
       .catch(function (error) {
-        console.error('[订单取消失败]', error);
+        logger.error('[订单取消失败]', error);
 
         that.setData({
           operatingId: null,
@@ -360,10 +335,7 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '取消失败',
+          title: error && error.message ? error.message : '取消失败',
           icon: 'none',
           duration: 3000
         });

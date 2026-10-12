@@ -1,3 +1,4 @@
+/* 商家订单：布局、状态和交互样式。 */
 .page {
     min-height: 100vh;
     padding-top: 94rpx;

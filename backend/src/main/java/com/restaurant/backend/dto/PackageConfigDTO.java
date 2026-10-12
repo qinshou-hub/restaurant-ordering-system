@@ -1,10 +1,9 @@
 package com.restaurant.backend.dto;
 
-import lombok.Data;
-
 import java.util.List;
+import lombok.Data;
 
 @Data
 public class PackageConfigDTO {
-    private List<PackageGroupDTO> groups;
+  private List<PackageGroupDTO> groups;
 }

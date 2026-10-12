@@ -1,3 +1,4 @@
+/** 餐桌接口：扫码验证和经营者的餐桌维护。 */
 const requestUtil = require('./request');
 
 /**
@@ -6,9 +7,7 @@ const requestUtil = require('./request');
  * GET /api/tables/code/{tableCode}
  */
 function getAvailableTable(tableCode) {
-  const code = String(
-    tableCode || ''
-  ).trim();
+  const code = String(tableCode || '').trim();
 
   if (!code) {
     return Promise.reject({
@@ -19,9 +18,7 @@ function getAvailableTable(tableCode) {
   }
 
   return requestUtil.request({
-    url:
-      '/api/tables/code/' +
-      encodeURIComponent(code),
+    url: '/api/tables/code/' + encodeURIComponent(code),
     method: 'GET',
     needAuth: false
   });
@@ -59,14 +56,9 @@ function addTable(tableData) {
  *
  * PUT /api/tables/{id}
  */
-function updateTable(
-  tableId,
-  tableData
-) {
+function updateTable(tableId, tableData) {
   return requestUtil.request({
-    url:
-      '/api/tables/' +
-      tableId,
+    url: '/api/tables/' + tableId,
     method: 'PUT',
     needAuth: true,
     data: tableData
@@ -80,10 +72,7 @@ function updateTable(
  */
 function upTable(tableId) {
   return requestUtil.request({
-    url:
-      '/api/tables/' +
-      tableId +
-      '/up',
+    url: '/api/tables/' + tableId + '/up',
     method: 'PUT',
     needAuth: true
   });
@@ -96,31 +85,22 @@ function upTable(tableId) {
  */
 function downTable(tableId) {
   return requestUtil.request({
-    url:
-      '/api/tables/' +
-      tableId +
-      '/down',
+    url: '/api/tables/' + tableId + '/down',
     method: 'PUT',
     needAuth: true
   });
 }
 
 module.exports = {
-  getAvailableTable:
-    getAvailableTable,
+  getAvailableTable: getAvailableTable,
 
-  getManageTables:
-    getManageTables,
+  getManageTables: getManageTables,
 
-  addTable:
-    addTable,
+  addTable: addTable,
 
-  updateTable:
-    updateTable,
+  updateTable: updateTable,
 
-  upTable:
-    upTable,
+  upTable: upTable,
 
-  downTable:
-    downTable
+  downTable: downTable
 };

@@ -1,0 +1,34 @@
+# 所有集成测试只能访问该内存数据库。OCR 固定关闭，不调用付费外部服务。
+spring:
+  datasource:
+    url: jdbc:h2:mem:restaurant-test;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        globally_quoted_identifiers: true
+        globally_quoted_identifiers_skip_column_definitions: true
+        hbm2ddl:
+          halt_on_error: true
+jwt:
+  # 公开的测试专用值，不能用于部署。
+  secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+wechat:
+  miniapp:
+    app-id: test-app
+    app-secret: test-secret
+app:
+  auth:
+    mock-login-enabled: false
+  payment:
+    mock-enabled: false
+  ocr:
+    enabled: false
+    provider: disabled
+    tencent-secret-id: ""
+    tencent-secret-key: ""

@@ -1,5 +1,7 @@
-const auth =
-  require('../../utils/auth');
+/** 商家工作台：验证经营者身份，提供经营管理各模块入口。 */
+const logger = require('../../utils/logger');
+
+const auth = require('../../utils/auth');
 
 Page({
   data: {
@@ -25,14 +27,12 @@ Page({
     if (!token) {
       wx.showModal({
         title: '请先登录',
-        content:
-          '当前没有登录信息，请重新登录。',
+        content: '当前没有登录信息，请重新登录。',
         showCancel: false,
 
         success: function () {
           wx.reLaunch({
-            url:
-              '/pages/index/index'
+            url: '/pages/index/index'
           });
         }
       });
@@ -46,42 +46,20 @@ Page({
     });
 
     auth
-      .getCurrentUser()
+      .getMerchantUser()
       .then(function (user) {
-        const role =
-          Number(user.role);
-
-        if (
-          role !== 1 &&
-          role !== 2
-        ) {
-          return Promise.reject({
-            message:
-              '当前账号没有商家权限'
-          });
-        }
-
         that.setData({
           loading: false,
           errorMessage: '',
           user: user
         });
 
-        console.log(
-          '[商家工作台身份验证成功]',
-          user
-        );
+        logger.log('[商家工作台身份验证成功]', user);
       })
       .catch(function (error) {
-        console.error(
-          '[商家工作台身份验证失败]',
-          error
-        );
+        logger.error('[商家工作台身份验证失败]', error);
 
-        const message =
-          error && error.message
-            ? error.message
-            : '身份验证失败';
+        const message = error && error.message ? error.message : '身份验证失败';
 
         that.setData({
           loading: false,
@@ -102,8 +80,7 @@ Page({
    */
   goToOrders: function () {
     wx.navigateTo({
-      url:
-        '/pages/merchant-orders/index'
+      url: '/pages/merchant-orders/index'
     });
   },
 
@@ -112,38 +89,34 @@ Page({
    */
   goToTables: function () {
     wx.navigateTo({
-      url:
-        '/pages/merchant-tables/index'
+      url: '/pages/merchant-tables/index'
     });
   },
 
   /**
- * 进入分类管理。
- */
+   * 进入分类管理。
+   */
   goToCategories: function () {
     wx.navigateTo({
-      url:
-        '/pages/merchant-categories/index'
+      url: '/pages/merchant-categories/index'
     });
   },
 
   /**
- * 进入菜品管理。
- */
+   * 进入菜品管理。
+   */
   goToDishes: function () {
     wx.navigateTo({
-      url:
-        '/pages/merchant-dishes/index'
+      url: '/pages/merchant-dishes/index'
     });
   },
 
   /**
- * 进入餐厅设置。
- */
+   * 进入餐厅设置。
+   */
   goToSettings: function () {
     wx.navigateTo({
-      url:
-        '/pages/merchant-settings/index'
+      url: '/pages/merchant-settings/index'
     });
   },
 

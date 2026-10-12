@@ -1,184 +1,105 @@
+/**
+ * 网络层：统一普通请求与文件上传的认证、响应解析和错误格式。
+ * 只向固定后端发送请求；401 只清除发起该请求的旧登录状态。
+ */
 const config = require('../config');
 
 function createError(message, statusCode, data) {
-  return {
-    message: message || '请求失败',
-    statusCode: statusCode || 0,
-    data: data || null
-  };
+  return { message: message || '请求失败', statusCode: statusCode || 0, data: data || null };
 }
 
-function request(options) {
-  const requestOptions = options || {};
-
-  if (config.CONFIG_ERROR) {
-    return Promise.reject(
-      createError(
-        config.CONFIG_ERROR,
-        0,
-        null
-      )
-    );
+function clearExpiredLogin(statusCode, token) {
+  if (statusCode === 401 && token && wx.getStorageSync('token') === token) {
+    wx.removeStorageSync('token');
+    wx.removeStorageSync('user');
   }
+}
 
-  const url = requestOptions.url;
-  const method = requestOptions.method || 'GET';
-  const data = requestOptions.data || {};
-  const needAuth = requestOptions.needAuth !== false;
-  const customHeader = requestOptions.header || {};
-
-  if (!url) {
-    return Promise.reject(
-      createError(
-        '请求地址不能为空',
-        0,
-        null
-      )
-    );
+function unwrapResponse(response, token, parseJson, requireResult) {
+  const status = response.statusCode;
+  clearExpiredLogin(status, token);
+  let body = response.data;
+  if (parseJson && typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch (error) {
+      throw createError('服务器响应格式错误', status);
+    }
   }
-
-  const token = wx.getStorageSync('token');
-
-  if (needAuth && !token) {
-    return Promise.reject(
-      createError(
-        '本地没有Token，请先登录',
-        401,
-        null
-      )
-    );
+  if (status < 200 || status >= 300) {
+    throw createError((body && body.message) || '请求失败，HTTP状态码：' + status, status, body);
   }
+  const isResult =
+    body &&
+    typeof body === 'object' &&
+    !Array.isArray(body) &&
+    Object.prototype.hasOwnProperty.call(body, 'code');
+  if (isResult) {
+    if (body.code !== 200) throw createError(body.message || '业务处理失败', status, body);
+    return body.data;
+  }
+  if (requireResult) throw createError('服务器响应格式错误', status);
+  // 兼容目前直接返回数组或对象的订单接口。
+  return body;
+}
+
+function send(options, upload) {
+  const settings = options || {};
+  if (config.CONFIG_ERROR) return Promise.reject(createError(config.CONFIG_ERROR));
+  if (typeof settings.url !== 'string' || !/^\/(?!\/)/.test(settings.url)) {
+    return Promise.reject(createError('请求地址必须是后端相对路径'));
+  }
+  if (upload && !settings.filePath) return Promise.reject(createError('没有找到待上传图片'));
+  const needAuth = settings.needAuth !== false;
+  const token = needAuth ? wx.getStorageSync('token') : '';
+  if (needAuth && !token) return Promise.reject(createError('请先登录', 401));
 
   const header = Object.assign(
-    {
-      'Content-Type': 'application/json'
-    },
-    customHeader
+    upload ? {} : { 'Content-Type': 'application/json' },
+    settings.header
   );
-
-  if (needAuth && token) {
-    header.Authorization =
-      'Bearer ' + token;
-  }
-
+  if (token) header.Authorization = 'Bearer ' + token;
   return new Promise(function (resolve, reject) {
-    wx.request({
-      url: config.BASE_URL + url,
-      method: method,
-      data: data,
+    const callbacks = {
+      url: config.BASE_URL + settings.url,
       header: header,
-      timeout: 10000,
-
-      success: function (res) {
-        const statusCode = res.statusCode;
-        const responseData = res.data;
-
-        // 只记录请求元数据，避免登录响应中的 Token、openid
-        // 或其他业务数据出现在开发者工具控制台。
-        console.log(
-          '[请求完成]',
-          method,
-          url,
-          statusCode
-        );
-
-        // Token无效或过期时清除本地登录状态
-        if (statusCode === 401) {
-          wx.removeStorageSync('token');
-          wx.removeStorageSync('user');
+      timeout: settings.timeout || (upload ? 30000 : 10000),
+      success: function (response) {
+        try {
+          resolve(unwrapResponse(response, token, upload, upload));
+        } catch (error) {
+          reject(error);
         }
-
-        const httpSuccess =
-          statusCode >= 200 &&
-          statusCode < 300;
-
-        // HTTP状态码不是2xx
-        if (!httpSuccess) {
-          const httpErrorMessage =
-            responseData &&
-            responseData.message
-              ? responseData.message
-              : '请求失败，HTTP状态码：' +
-                statusCode;
-
-          reject(
-            createError(
-              httpErrorMessage,
-              statusCode,
-              responseData
-            )
-          );
-
-          return;
-        }
-
-        /*
-         * 判断后端返回的是否为统一Result格式：
-         *
-         * {
-         *   code: 200,
-         *   message: "success",
-         *   data: ...
-         * }
-         */
-        const isResultObject =
-          responseData !== null &&
-          typeof responseData === 'object' &&
-          !Array.isArray(responseData) &&
-          Object.prototype.hasOwnProperty.call(
-            responseData,
-            'code'
-          );
-
-        // 后端返回统一Result格式
-        if (isResultObject) {
-          if (responseData.code === 200) {
-            resolve(responseData.data);
-          } else {
-            reject(
-              createError(
-                responseData.message ||
-                  '业务处理失败',
-                statusCode,
-                responseData
-              )
-            );
-          }
-
-          return;
-        }
-
-        /*
-         * 后端直接返回数组、字符串或普通对象时，
-         * 只要HTTP状态码为2xx，就直接认为成功。
-         *
-         * /api/categories/menu 当前返回的就是数组。
-         */
-        resolve(responseData);
       },
-
       fail: function (error) {
-        console.error(
-          '[网络请求失败]',
-          method,
-          url,
-          error && error.errMsg
-            ? error.errMsg
-            : '未知网络错误'
-        );
-
         reject(
-          createError(
-            '网络请求失败，请确认后端已启动且地址正确',
-            0,
-            error
-          )
+          createError(settings.errorMessage || '网络请求失败，请检查网络与后端连接', 0, error)
         );
       }
-    });
+    };
+    if (upload) {
+      wx.uploadFile(
+        Object.assign(callbacks, {
+          filePath: settings.filePath,
+          name: settings.name || 'file'
+        })
+      );
+    } else {
+      wx.request(
+        Object.assign(callbacks, {
+          method: settings.method || 'GET',
+          data: settings.data === undefined ? {} : settings.data
+        })
+      );
+    }
   });
 }
 
-module.exports = {
-  request: request
-};
+function request(options) {
+  return send(options, false);
+}
+function upload(options) {
+  return send(options, true);
+}
+
+module.exports = { request: request, upload: upload };

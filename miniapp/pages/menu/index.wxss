@@ -1,3 +1,4 @@
+/* 顾客菜单与购物车：布局、状态和交互样式。 */
 .page {
   height: 100vh;
   background: #f5f6f8;

@@ -1,3 +1,4 @@
+/** 菜单接口：读取后端公开菜单。 */
 const requestUtil = require('./request');
 
 /**

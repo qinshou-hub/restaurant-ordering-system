@@ -11,10 +11,9 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.Setter;
-
-import java.time.LocalDateTime;
 
 @Getter
 @Setter
@@ -22,52 +21,52 @@ import java.time.LocalDateTime;
 @Table(name = "dish_package_group")
 public class DishPackageGroup {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "package_dish_id", nullable = false)
-    private Dish packageDish;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "package_dish_id", nullable = false)
+  private Dish packageDish;
 
-    @Column(nullable = false, length = 100)
-    private String name;
+  @Column(nullable = false, length = 100)
+  private String name;
 
-    @Column(name = "sort_order", nullable = false)
-    private Integer sortOrder;
+  @Column(name = "sort_order", nullable = false)
+  private Integer sortOrder;
 
-    @Column(name = "required_quantity", nullable = false)
-    private Integer requiredQuantity;
+  @Column(name = "required_quantity", nullable = false)
+  private Integer requiredQuantity;
 
-    @Column(nullable = false)
-    private Integer status;
+  @Column(nullable = false)
+  private Integer status;
 
-    @Column(name = "create_time", nullable = false, updatable = false)
-    private LocalDateTime createTime;
+  @Column(name = "create_time", nullable = false, updatable = false)
+  private LocalDateTime createTime;
 
-    @Column(name = "update_time", nullable = false)
-    private LocalDateTime updateTime;
+  @Column(name = "update_time", nullable = false)
+  private LocalDateTime updateTime;
 
-    @PrePersist
-    public void beforeCreate() {
-        LocalDateTime now = LocalDateTime.now();
-        if (createTime == null) {
-            createTime = now;
-        }
-        updateTime = now;
-        if (sortOrder == null) {
-            sortOrder = 0;
-        }
-        if (requiredQuantity == null) {
-            requiredQuantity = 1;
-        }
-        if (status == null) {
-            status = 1;
-        }
+  @PrePersist
+  public void beforeCreate() {
+    LocalDateTime now = LocalDateTime.now();
+    if (createTime == null) {
+      createTime = now;
     }
-
-    @PreUpdate
-    public void beforeUpdate() {
-        updateTime = LocalDateTime.now();
+    updateTime = now;
+    if (sortOrder == null) {
+      sortOrder = 0;
     }
+    if (requiredQuantity == null) {
+      requiredQuantity = 1;
+    }
+    if (status == null) {
+      status = 1;
+    }
+  }
+
+  @PreUpdate
+  public void beforeUpdate() {
+    updateTime = LocalDateTime.now();
+  }
 }

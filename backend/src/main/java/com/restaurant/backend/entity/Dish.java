@@ -1,56 +1,39 @@
 package com.restaurant.backend.entity;
 
-
 import com.restaurant.backend.common.DishType;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
-
-@Data
+@Getter
+@Setter
 @Entity
 public class Dish {
 
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  private String name;
 
+  private Double price;
 
-    private String name;
+  @Column(length = 500)
+  private String description;
 
+  @Column(name = "detail_description", columnDefinition = "TEXT")
+  private String detailDescription;
 
-    private Double price;
+  @Column(length = 1000)
+  private String imageUrl;
 
+  private Integer status;
 
-    @Column(length = 500)
-    private String description;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "dish_type", nullable = false, length = 20)
+  private DishType dishType = DishType.NORMAL;
 
-
-    @Column(
-            name = "detail_description",
-            columnDefinition = "TEXT"
-    )
-    private String detailDescription;
-
-
-    @Column(length = 1000)
-    private String imageUrl;
-
-
-    private Integer status;
-
-
-    @Enumerated(EnumType.STRING)
-    @Column(
-            name = "dish_type",
-            nullable = false,
-            length = 20
-    )
-    private DishType dishType = DishType.NORMAL;
-
-
-    @ManyToOne
-    @JoinColumn(name = "category_id")
-    private Category category;
-
+  @ManyToOne
+  @JoinColumn(name = "category_id")
+  private Category category;
 }

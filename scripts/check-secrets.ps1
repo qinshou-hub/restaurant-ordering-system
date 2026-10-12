@@ -36,7 +36,8 @@ $contentRules = @(
     'private-key-header|-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----',
     'credentialed-jdbc-url|jdbc:mysql://[^ ]+:[^@ ]+@',
     'github-token|gh[pousr]_[A-Za-z0-9]{20,}',
-    'aws-access-key|AKIA[0-9A-Z]{16}'
+    'aws-access-key|AKIA[0-9A-Z]{16}',
+    'tencent-access-key|AKID[A-Za-z0-9]{13,}'
 )
 
 foreach ($definition in $contentRules) {
@@ -48,6 +49,14 @@ foreach ($definition in $contentRules) {
         if ($file -eq '.env.example' -or
             $file -eq 'scripts/check-secrets.ps1' -or
             -not (Test-Path -LiteralPath $file -PathType Leaf)) {
+            continue
+        }
+
+        # Scan text sources only; do not decode binary image assets as text.
+        if ([IO.Path]::GetExtension($file) -notin @(
+            '.java', '.js', '.cjs', '.mjs', '.json', '.yaml', '.yml', '.xml',
+            '.properties', '.md', '.ps1', '.sql', '.txt', '.wxml', '.wxss', '.env'
+        )) {
             continue
         }
 

@@ -1,11 +1,11 @@
-const dishApi =
-  require('../../utils/dish');
+/** 菜品详情：展示可售菜品与图片，连接共享购物车和套餐选择。 */
+const logger = require('../../utils/logger');
 
-const cart =
-  require('../../utils/cart');
+const dishApi = require('../../utils/dish');
 
-const imageUtil =
-  require('../../utils/image');
+const cart = require('../../utils/cart');
+
+const imageUtil = require('../../utils/image');
 
 Page({
   data: {
@@ -20,9 +20,7 @@ Page({
   },
 
   onLoad: function (options) {
-    const dishId = Number(
-      options && options.id
-    );
+    const dishId = Number(options && options.id);
 
     if (isNaN(dishId) || dishId <= 0) {
       this.setData({
@@ -60,46 +58,25 @@ Page({
     dishApi
       .getDishDetail(dishId)
       .then(function (dish) {
-        const normalizedDish =
-          Object.assign({}, dish, {
-            imageUrl:
-              imageUtil.buildImageUrl(
-                dish.imageUrl
-              )
-          });
+        const normalizedDish = Object.assign({}, dish, {
+          imageUrl: imageUtil.buildImageUrl(dish.imageUrl)
+        });
 
-        const sourceImages =
-          Array.isArray(dish.images)
-            ? dish.images
-            : [];
-        const images = sourceImages.map(
-          function (image) {
-            return Object.assign(
-              {},
-              image,
-              {
-                imageUrl:
-                  imageUtil
-                    .buildImageUrl(
-                      image.imageUrl
-                    )
-              }
-            );
-          }
-        );
+        const sourceImages = Array.isArray(dish.images) ? dish.images : [];
+        const images = sourceImages.map(function (image) {
+          return Object.assign({}, image, {
+            imageUrl: imageUtil.buildImageUrl(image.imageUrl)
+          });
+        });
 
         /*
          * 旧菜品可能只有dish.imageUrl，
          * 图片表为空时构造一个只用于展示的兼容项。
          */
-        if (
-          images.length <= 0 &&
-          normalizedDish.imageUrl
-        ) {
+        if (images.length <= 0 && normalizedDish.imageUrl) {
           images.push({
             id: 'legacy-cover',
-            imageUrl:
-              normalizedDish.imageUrl,
+            imageUrl: normalizedDish.imageUrl,
             sortOrder: 0,
             cover: true
           });
@@ -110,44 +87,32 @@ Page({
           errorMessage: '',
           dish: normalizedDish,
           images: images,
-          quantity:
-            cart.getQuantity(dishId)
+          quantity: cart.getQuantity(dishId)
         });
 
-        images.forEach(
-          function (image, imageIndex) {
-            imageUtil
-              .prepareImageUrl(image.imageUrl)
-              .then(function (displayUrl) {
-                if (!displayUrl || displayUrl === image.imageUrl) {
-                  return;
-                }
+        images.forEach(function (image, imageIndex) {
+          imageUtil.prepareImageUrl(image.imageUrl).then(function (displayUrl) {
+            if (!displayUrl || displayUrl === image.imageUrl) {
+              return;
+            }
 
-                const updates = {};
-                updates[
-                  'images[' + imageIndex + '].imageUrl'
-                ] = displayUrl;
+            const updates = {};
+            updates['images[' + imageIndex + '].imageUrl'] = displayUrl;
 
-                if (imageIndex === 0) {
-                  updates['dish.imageUrl'] = displayUrl;
-                }
+            if (imageIndex === 0) {
+              updates['dish.imageUrl'] = displayUrl;
+            }
 
-                that.setData(updates);
-              });
-          }
-        );
+            that.setData(updates);
+          });
+        });
 
         wx.setNavigationBarTitle({
-          title:
-            normalizedDish.name ||
-            '菜品详情'
+          title: normalizedDish.name || '菜品详情'
         });
       })
       .catch(function (error) {
-        const message =
-          error && error.message
-            ? error.message
-            : '菜品不存在或已下架';
+        const message = error && error.message ? error.message : '菜品不存在或已下架';
 
         that.setData({
           loading: false,
@@ -164,10 +129,7 @@ Page({
     }
 
     this.setData({
-      quantity:
-        cart.getQuantity(
-          this.data.dishId
-        )
+      quantity: cart.getQuantity(this.data.dishId)
     });
   },
 
@@ -187,27 +149,19 @@ Page({
     }
 
     try {
-      const summary =
-        cart.changeQuantity(dish, 1);
+      const summary = cart.changeQuantity(dish, 1);
 
       this.setData({
-        quantity:
-          cart.getQuantity(dish.id)
+        quantity: cart.getQuantity(dish.id)
       });
 
       wx.showToast({
-        title:
-          '已加入购物车，共' +
-          summary.totalCount +
-          '件',
+        title: '已加入购物车，共' + summary.totalCount + '件',
         icon: 'none'
       });
     } catch (error) {
       wx.showToast({
-        title:
-          error && error.message
-            ? error.message
-            : '加入购物车失败',
+        title: error && error.message ? error.message : '加入购物车失败',
         icon: 'none'
       });
     }
@@ -225,15 +179,11 @@ Page({
       else cart.changeQuantity(dish, -1);
 
       this.setData({
-        quantity:
-          cart.getQuantity(dish.id)
+        quantity: cart.getQuantity(dish.id)
       });
     } catch (error) {
       wx.showToast({
-        title:
-          error && error.message
-            ? error.message
-            : '购物车更新失败',
+        title: error && error.message ? error.message : '购物车更新失败',
         icon: 'none'
       });
     }
@@ -256,13 +206,10 @@ Page({
   },
 
   previewImage: function (event) {
-    const current =
-      event.currentTarget.dataset.url;
-    const urls = this.data.images.map(
-      function (image) {
-        return image.imageUrl;
-      }
-    );
+    const current = event.currentTarget.dataset.url;
+    const urls = this.data.images.map(function (image) {
+      return image.imageUrl;
+    });
 
     if (current && urls.length > 0) {
       wx.previewImage({
@@ -278,7 +225,7 @@ Page({
   onDishImageError: function (event) {
     const dataset = event.currentTarget.dataset || {};
 
-    console.error('[菜品详情图片加载失败]', {
+    logger.error('[菜品详情图片加载失败]', {
       dishId: dataset.dishId,
       dishName: dataset.dishName,
       imageUrl: dataset.url,

@@ -12,46 +12,26 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/users")
 public class UserController {
 
-    private final UserService userService;
+  private final UserService userService;
 
-    public UserController(
-            UserService userService
-    ) {
+  public UserController(UserService userService) {
 
-        this.userService = userService;
+    this.userService = userService;
+  }
 
-    }
+  /** 真实微信小程序登录。 */
+  @PostMapping("/wx-login")
+  public Result<LoginVO> wxLogin(@RequestBody WxLoginDTO dto) {
 
-    /**
-     * 真实微信小程序登录。
-     */
-    @PostMapping("/wx-login")
-    public Result<LoginVO> wxLogin(
-            @RequestBody WxLoginDTO dto
-    ) {
+    return Result.success(userService.wxLogin(dto));
+  }
 
-        return Result.success(
-                userService.wxLogin(dto)
-        );
+  /** 查询当前登录用户。 */
+  @GetMapping("/me")
+  public Result<UserVO> me(Authentication authentication) {
 
-    }
+    Long userId = (Long) authentication.getPrincipal();
 
-    /**
-     * 查询当前登录用户。
-     */
-    @GetMapping("/me")
-    public Result<UserVO> me(
-            Authentication authentication
-    ) {
-
-        Long userId =
-                (Long) authentication
-                        .getPrincipal();
-
-        return Result.success(
-                userService.getUserById(userId)
-        );
-
-    }
-
+    return Result.success(userService.getUserById(userId));
+  }
 }

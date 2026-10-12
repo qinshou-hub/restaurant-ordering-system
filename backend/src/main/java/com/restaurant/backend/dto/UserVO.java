@@ -1,30 +1,24 @@
 package com.restaurant.backend.dto;
 
-
-import lombok.Data;
-
 import java.time.LocalDateTime;
-
+import lombok.Data;
 
 @Data
 public class UserVO {
 
+  private Long id;
 
-    private Long id;
+  private String openid;
 
-    private String openid;
+  private String nickname;
 
-    private String nickname;
+  private String avatar;
 
-    private String avatar;
+  private LocalDateTime createTime;
 
-    private LocalDateTime createTime;
+  // 用户身份数字
+  private Integer role;
 
-    //用户身份数字
-    private Integer role;
-
-    //身份数字对应的身份
-    private String roleName;
-
-
+  // 身份数字对应的身份
+  private String roleName;
 }

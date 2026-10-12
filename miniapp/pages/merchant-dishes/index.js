@@ -1,18 +1,40 @@
-const auth =
-  require('../../utils/auth');
+/** 菜品管理：基础资料、OCR 辅助录入、图片管理及套餐配置。 */
+const logger = require('../../utils/logger');
 
-const dishApi =
-  require('../../utils/dish');
+const auth = require('../../utils/auth');
 
-const categoryApi =
-  require('../../utils/category');
+const dishApi = require('../../utils/dish');
 
-const config =
-  require('../../config');
+const categoryApi = require('../../utils/category');
+
+const imageUtil = require('../../utils/image');
+const buildImageUrl = imageUtil.buildImageUrl;
 
 const MAX_DISH_IMAGES = 6;
-const MAX_IMAGE_SIZE =
-  5 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
+const ocrUtil = require('../../utils/ocr');
+const normalizeOcrFillText = ocrUtil.normalizeFillText;
+
+function loadOcrImageSize(filePath, selectedFile) {
+  return new Promise(function (resolve) {
+    wx.getImageInfo({
+      src: filePath,
+      success: function (imageInfo) {
+        resolve({
+          width: Number(imageInfo.width) || 0,
+          height: Number(imageInfo.height) || 0
+        });
+      },
+      fail: function () {
+        resolve({
+          width: Number(selectedFile && selectedFile.width) || 0,
+          height: Number(selectedFile && selectedFile.height) || 0
+        });
+      }
+    });
+  });
+}
 
 let pendingImageSequence = 0;
 
@@ -103,6 +125,23 @@ Page({
     uploadingImages: false,
     imageOperation: '',
 
+    ocrLoading: false,
+    ocrBlocks: [],
+    ocrFallbackBlocks: [],
+    ocrImagePath: '',
+    ocrImageWidth: 0,
+    ocrImageHeight: 0,
+    ocrScanCompleted: false,
+    ocrSelectedBlockIndex: null,
+    ocrSelectedText: '',
+    ocrSelectedCategoryIndex: -1,
+    ocrZoomVisible: false,
+    ocrZoomWidth: 0,
+    ocrZoomHeight: 0,
+    ocrZoomScale: 1.8,
+    ocrZoomScaleText: '180%',
+    ocrZoomFontSize: 16,
+
     formCategoryIndex: 0,
 
     submitting: false,
@@ -120,6 +159,10 @@ Page({
     this.checkMerchantAndLoad();
   },
 
+  onUnload: function () {
+    this.ocrRequestSequence = (this.ocrRequestSequence || 0) + 1;
+  },
+
   /**
    * 下拉刷新。
    */
@@ -133,20 +176,17 @@ Page({
   checkMerchantAndLoad: function () {
     const that = this;
 
-    const token =
-      auth.getToken();
+    const token = auth.getToken();
 
     if (!token) {
       wx.showModal({
         title: '请先登录',
-        content:
-          '当前没有登录信息，请重新登录。',
+        content: '当前没有登录信息，请重新登录。',
         showCancel: false,
 
         success: function () {
           wx.reLaunch({
-            url:
-              '/pages/index/index'
+            url: '/pages/index/index'
           });
         }
       });
@@ -160,43 +200,17 @@ Page({
     });
 
     auth
-      .getCurrentUser()
+      .getMerchantUser()
       .then(function (user) {
-        const role =
-          Number(user.role);
-
-        if (
-          role !== 1 &&
-          role !== 2
-        ) {
-          return Promise.reject({
-            message:
-              '当前账号没有商家权限'
-          });
-        }
-
-        return Promise.all([
-          dishApi.getManageDishes(),
-          categoryApi
-            .getManageCategories()
-        ]);
+        return Promise.all([dishApi.getManageDishes(), categoryApi.getManageCategories()]);
       })
       .then(function (result) {
-        that.handleDataLoaded(
-          result[0],
-          result[1]
-        );
+        that.handleDataLoaded(result[0], result[1]);
       })
       .catch(function (error) {
-        console.error(
-          '[菜品管理加载失败]',
-          error
-        );
+        logger.error('[菜品管理加载失败]', error);
 
-        const message =
-          error && error.message
-            ? error.message
-            : '菜品管理加载失败';
+        const message = error && error.message ? error.message : '菜品管理加载失败';
 
         that.setData({
           loading: false,
@@ -219,9 +233,7 @@ Page({
    * pullDown：
    * 是否来自下拉刷新。
    */
-  loadDataOnly: function (
-    pullDown
-  ) {
+  loadDataOnly: function (pullDown) {
     const that = this;
 
     that.setData({
@@ -229,16 +241,9 @@ Page({
       errorMessage: ''
     });
 
-    Promise.all([
-      dishApi.getManageDishes(),
-      categoryApi
-        .getManageCategories()
-    ])
+    Promise.all([dishApi.getManageDishes(), categoryApi.getManageCategories()])
       .then(function (result) {
-        that.handleDataLoaded(
-          result[0],
-          result[1]
-        );
+        that.handleDataLoaded(result[0], result[1]);
 
         if (pullDown) {
           wx.stopPullDownRefresh();
@@ -249,10 +254,7 @@ Page({
           wx.stopPullDownRefresh();
         }
 
-        const message =
-          error && error.message
-            ? error.message
-            : '菜品数据刷新失败';
+        const message = error && error.message ? error.message : '菜品数据刷新失败';
 
         that.setData({
           loading: false,
@@ -269,174 +271,91 @@ Page({
   /**
    * 统一处理菜品和分类。
    */
-  handleDataLoaded: function (
-    dishes,
-    categories
-  ) {
-    const sourceDishes =
-      Array.isArray(dishes)
-        ? dishes
-        : [];
+  handleDataLoaded: function (dishes, categories) {
+    const sourceDishes = Array.isArray(dishes) ? dishes : [];
 
-    const sourceCategories =
-      Array.isArray(categories)
-        ? categories
-        : [];
+    const sourceCategories = Array.isArray(categories) ? categories : [];
 
-    const normalizedDishes =
-      sourceDishes.map(
-        function (dish) {
-          const status =
-            Number(dish.status);
+    const normalizedDishes = sourceDishes.map(function (dish) {
+      const status = Number(dish.status);
 
-          const categoryStatus =
-            Number(
-              dish.categoryStatus
-            );
+      const categoryStatus = Number(dish.categoryStatus);
 
-          return Object.assign(
-            {},
-            dish,
-            {
-              status: status,
+      return Object.assign({}, dish, {
+        status: status,
 
-              categoryStatus:
-                categoryStatus,
+        categoryStatus: categoryStatus,
 
-              priceText: (
-                Number(dish.price) ||
-                0
-              ).toFixed(2),
+        priceText: (Number(dish.price) || 0).toFixed(2),
 
-              statusName:
-                dish.statusName ||
-                (
-                  status === 1
-                    ? '上架'
-                    : '下架'
-                ),
+        statusName: dish.statusName || (status === 1 ? '上架' : '下架'),
 
-              categoryStatusName:
-                dish
-                  .categoryStatusName ||
-                (
-                  categoryStatus === 1
-                    ? '启用'
-                    : '停用'
-                ),
+        categoryStatusName: dish.categoryStatusName || (categoryStatus === 1 ? '启用' : '停用'),
 
-              customerVisible:
-                dish.customerVisible ===
-                true,
+        customerVisible: dish.customerVisible === true,
 
-              displayImageUrl:
-                buildImageUrl(
-                  dish.imageUrl
-                )
-            }
-          );
-        }
-      );
+        displayImageUrl: buildImageUrl(dish.imageUrl)
+      });
+    });
 
-    const normalizedCategories =
-      sourceCategories.map(
-        function (category) {
-          const status =
-            Number(
-              category.status
-            );
+    const normalizedCategories = sourceCategories.map(function (category) {
+      const status = Number(category.status);
 
-          return Object.assign(
-            {},
-            category,
-            {
-              status: status,
+      return Object.assign({}, category, {
+        status: status,
 
-              pickerLabel:
-                category.name +
-                (
-                  status === 1
-                    ? ''
-                    : '（已停用）'
-                )
-            }
-          );
-        }
-      );
+        pickerLabel: category.name + (status === 1 ? '' : '（已停用）')
+      });
+    });
 
-    const categoryFilterOptions =
-      [
-        {
-          id: null,
-          label: '全部分类'
-        }
-      ].concat(
-        normalizedCategories.map(
-          function (category) {
-            return {
-              id: category.id,
-              label:
-                category
-                  .pickerLabel
-            };
-          }
-        )
-      );
+    const categoryFilterOptions = [
+      {
+        id: null,
+        label: '全部分类'
+      }
+    ].concat(
+      normalizedCategories.map(function (category) {
+        return {
+          id: category.id,
+          label: category.pickerLabel
+        };
+      })
+    );
 
-    const upCount =
-      normalizedDishes.filter(
-        function (dish) {
-          return dish.status === 1;
-        }
-      ).length;
+    const upCount = normalizedDishes.filter(function (dish) {
+      return dish.status === 1;
+    }).length;
 
-    const downCount =
-      normalizedDishes.filter(
-        function (dish) {
-          return dish.status === 0;
-        }
-      ).length;
+    const downCount = normalizedDishes.filter(function (dish) {
+      return dish.status === 0;
+    }).length;
 
-    const customerVisibleCount =
-      normalizedDishes.filter(
-        function (dish) {
-          return (
-            dish.customerVisible ===
-            true
-          );
-        }
-      ).length;
+    const customerVisibleCount = normalizedDishes.filter(function (dish) {
+      return dish.customerVisible === true;
+    }).length;
 
     this.setData(
       {
         loading: false,
         errorMessage: '',
 
-        allDishes:
-          normalizedDishes,
+        allDishes: normalizedDishes,
 
-        normalDishOptions:
-          normalizedDishes.filter(
-            function (dish) {
-              return dish.dishType !== 'PACKAGE';
-            }
-          ),
+        normalDishOptions: normalizedDishes.filter(function (dish) {
+          return dish.dishType !== 'PACKAGE';
+        }),
 
-        categories:
-          normalizedCategories,
+        categories: normalizedCategories,
 
-        categoryFilterOptions:
-          categoryFilterOptions,
+        categoryFilterOptions: categoryFilterOptions,
 
-        totalCount:
-          normalizedDishes.length,
+        totalCount: normalizedDishes.length,
 
         upCount: upCount,
 
         downCount: downCount,
 
-        customerVisibleCount:
-          customerVisibleCount
+        customerVisibleCount: customerVisibleCount
       },
 
       function () {
@@ -444,32 +363,21 @@ Page({
       }
     );
 
-    console.log(
-      '[菜品管理数据加载成功]',
-      {
-        dishes:
-          normalizedDishes,
-        categories:
-          normalizedCategories
-      }
-    );
+    logger.log('[菜品管理数据加载成功]', {
+      dishes: normalizedDishes,
+      categories: normalizedCategories
+    });
   },
 
   /**
    * 分类筛选改变。
    */
-  changeCategoryFilter: function (
-    event
-  ) {
-    const index =
-      Number(
-        event.detail.value
-      );
+  changeCategoryFilter: function (event) {
+    const index = Number(event.detail.value);
 
     this.setData(
       {
-        categoryFilterIndex:
-          index
+        categoryFilterIndex: index
       },
 
       function () {
@@ -481,18 +389,12 @@ Page({
   /**
    * 状态筛选改变。
    */
-  changeStatusFilter: function (
-    event
-  ) {
-    const index =
-      Number(
-        event.detail.value
-      );
+  changeStatusFilter: function (event) {
+    const index = Number(event.detail.value);
 
     this.setData(
       {
-        statusFilterIndex:
-          index
+        statusFilterIndex: index
       },
 
       function () {
@@ -505,55 +407,24 @@ Page({
    * 应用筛选条件。
    */
   applyFilters: function () {
-    const categoryOption =
-      this.data
-        .categoryFilterOptions[
-          this.data
-            .categoryFilterIndex
-        ];
+    const categoryOption = this.data.categoryFilterOptions[this.data.categoryFilterIndex];
 
-    const statusOption =
-      this.data
-        .statusFilterOptions[
-          this.data
-            .statusFilterIndex
-        ];
+    const statusOption = this.data.statusFilterOptions[this.data.statusFilterIndex];
 
-    const categoryId =
-      categoryOption
-        ? categoryOption.id
-        : null;
+    const categoryId = categoryOption ? categoryOption.id : null;
 
-    const statusValue =
-      statusOption
-        ? statusOption.value
-        : 'all';
+    const statusValue = statusOption ? statusOption.value : 'all';
 
-    const visibleDishes =
-      this.data.allDishes.filter(
-        function (dish) {
-          const categoryMatched =
-            categoryId === null ||
-            Number(
-              dish.categoryId
-            ) ===
-              Number(categoryId);
+    const visibleDishes = this.data.allDishes.filter(function (dish) {
+      const categoryMatched = categoryId === null || Number(dish.categoryId) === Number(categoryId);
 
-          const statusMatched =
-            statusValue === 'all' ||
-            Number(dish.status) ===
-              Number(statusValue);
+      const statusMatched = statusValue === 'all' || Number(dish.status) === Number(statusValue);
 
-          return (
-            categoryMatched &&
-            statusMatched
-          );
-        }
-      );
+      return categoryMatched && statusMatched;
+    });
 
     this.setData({
-      visibleDishes:
-        visibleDishes
+      visibleDishes: visibleDishes
     });
   },
 
@@ -577,14 +448,12 @@ Page({
    * 打开新增菜品表单。
    */
   openAddForm: function () {
-    const categories =
-      this.data.categories;
+    const categories = this.data.categories;
 
     if (categories.length <= 0) {
       wx.showModal({
         title: '无法新增菜品',
-        content:
-          '当前还没有分类，请先到分类管理中新增分类。',
+        content: '当前还没有分类，请先到分类管理中新增分类。',
         showCancel: false
       });
 
@@ -594,36 +463,28 @@ Page({
     /*
      * 优先选择第一个启用分类。
      */
-    let defaultIndex =
-      categories.findIndex(
-        function (category) {
-          return (
-            category.status === 1
-          );
-        }
-      );
+    let defaultIndex = categories.findIndex(function (category) {
+      return category.status === 1;
+    });
 
     if (defaultIndex < 0) {
       defaultIndex = 0;
     }
 
-    const defaultCategory =
-      categories[defaultIndex];
+    const defaultCategory = categories[defaultIndex];
 
     this.setData({
       formVisible: true,
       editingId: null,
       formTitle: '新增菜品',
 
-      formCategoryIndex:
-        defaultIndex,
+      formCategoryIndex: defaultIndex,
 
       formData: {
         dishType: 'NORMAL',
         name: '',
         price: '',
-        categoryId:
-          defaultCategory.id,
+        categoryId: defaultCategory.id,
         description: '',
         detailDescription: '',
         imageUrl: ''
@@ -638,7 +499,18 @@ Page({
       pendingImages: [],
       formLoading: false,
       uploadingImages: false,
-      imageOperation: ''
+      imageOperation: '',
+      ocrLoading: false,
+      ocrBlocks: [],
+      ocrFallbackBlocks: [],
+      ocrImagePath: '',
+      ocrImageWidth: 0,
+      ocrImageHeight: 0,
+      ocrScanCompleted: false,
+      ocrSelectedBlockIndex: null,
+      ocrSelectedText: '',
+      ocrSelectedCategoryIndex: -1,
+      ocrZoomVisible: false
     });
   },
 
@@ -646,11 +518,7 @@ Page({
    * 打开修改菜品表单。
    */
   openEditForm: function (event) {
-    const dishId =
-      Number(
-        event.currentTarget
-          .dataset.id
-      );
+    const dishId = Number(event.currentTarget.dataset.id);
 
     if (isNaN(dishId)) {
       wx.showToast({
@@ -661,15 +529,9 @@ Page({
       return;
     }
 
-    const summaryDish =
-      this.data.allDishes.find(
-        function (item) {
-          return (
-            Number(item.id) ===
-            dishId
-          );
-        }
-      );
+    const summaryDish = this.data.allDishes.find(function (item) {
+      return Number(item.id) === dishId;
+    });
 
     if (!summaryDish) {
       wx.showToast({
@@ -686,42 +548,38 @@ Page({
       formTitle: '修改菜品',
       formLoading: true,
       formImages: [],
-      legacyCoverDisplayUrl:
-        buildImageUrl(
-          summaryDish.imageUrl
-        ),
+      legacyCoverDisplayUrl: buildImageUrl(summaryDish.imageUrl),
       pendingImages: [],
       uploadingImages: false,
       imageOperation: '',
+      ocrLoading: false,
+      ocrBlocks: [],
+      ocrFallbackBlocks: [],
+      ocrImagePath: '',
+      ocrImageWidth: 0,
+      ocrImageHeight: 0,
+      ocrScanCompleted: false,
+      ocrSelectedBlockIndex: null,
+      ocrSelectedText: '',
+      ocrSelectedCategoryIndex: -1,
+      ocrZoomVisible: false,
       formData: {
-        dishType:
-          summaryDish.dishType || 'NORMAL',
-        name:
-          summaryDish.name || '',
+        dishType: summaryDish.dishType || 'NORMAL',
+        name: summaryDish.name || '',
 
-        price:
-          String(
-            summaryDish.price !== null &&
-            summaryDish.price !== undefined
-              ? summaryDish.price
-              : ''
-          ),
+        price: String(
+          summaryDish.price !== null && summaryDish.price !== undefined ? summaryDish.price : ''
+        ),
 
-        categoryId:
-          summaryDish.categoryId,
+        categoryId: summaryDish.categoryId,
 
-        description:
-          summaryDish.description || '',
+        description: summaryDish.description || '',
 
         detailDescription: '',
 
-        imageUrl:
-          summaryDish.imageUrl || ''
+        imageUrl: summaryDish.imageUrl || ''
       },
-      dishTypeIndex:
-        summaryDish.dishType === 'PACKAGE'
-          ? 1
-          : 0,
+      dishTypeIndex: summaryDish.dishType === 'PACKAGE' ? 1 : 0,
       packageGroups: [],
       packageSaving: false
     });
@@ -737,17 +595,9 @@ Page({
       .then(function (results) {
         const dish = results[0];
         const packageConfig = results[1] || {};
-        let categoryIndex =
-          that.data.categories.findIndex(
-            function (category) {
-              return (
-                Number(category.id) ===
-                Number(
-                  dish.categoryId
-                )
-              );
-            }
-          );
+        let categoryIndex = that.data.categories.findIndex(function (category) {
+          return Number(category.id) === Number(dish.categoryId);
+        });
 
         if (categoryIndex < 0) {
           categoryIndex = 0;
@@ -755,44 +605,20 @@ Page({
 
         that.setData({
           formLoading: false,
-          formCategoryIndex:
-            categoryIndex,
+          formCategoryIndex: categoryIndex,
           formData: {
-            dishType:
-              dish.dishType || 'NORMAL',
+            dishType: dish.dishType || 'NORMAL',
             name: dish.name || '',
-            price: String(
-              dish.price !== null &&
-              dish.price !== undefined
-                ? dish.price
-                : ''
-            ),
-            categoryId:
-              dish.categoryId,
-            description:
-              dish.description || '',
-            detailDescription:
-              dish.detailDescription || '',
-            imageUrl:
-              dish.imageUrl || ''
+            price: String(dish.price !== null && dish.price !== undefined ? dish.price : ''),
+            categoryId: dish.categoryId,
+            description: dish.description || '',
+            detailDescription: dish.detailDescription || '',
+            imageUrl: dish.imageUrl || ''
           },
-          dishTypeIndex:
-            dish.dishType === 'PACKAGE'
-              ? 1
-              : 0,
-          packageGroups:
-            normalizePackageGroups(
-              packageConfig.groups,
-              that.data.normalDishOptions
-            ),
-          formImages:
-            normalizeImages(
-              dish.images
-            ),
-          legacyCoverDisplayUrl:
-            buildImageUrl(
-              dish.imageUrl
-            )
+          dishTypeIndex: dish.dishType === 'PACKAGE' ? 1 : 0,
+          packageGroups: normalizePackageGroups(packageConfig.groups, that.data.normalDishOptions),
+          formImages: normalizeImages(dish.images),
+          legacyCoverDisplayUrl: buildImageUrl(dish.imageUrl)
         });
       })
       .catch(function (error) {
@@ -803,10 +629,7 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '菜品详情加载失败',
+          title: error && error.message ? error.message : '菜品详情加载失败',
           icon: 'none',
           duration: 3000
         });
@@ -822,21 +645,18 @@ Page({
       this.data.formLoading ||
       this.data.uploadingImages ||
       this.data.imageOperation ||
+      this.data.ocrLoading ||
       this.data.packageSaving
     ) {
       return;
     }
 
-    if (
-      this.data.pendingImages
-        .length > 0
-    ) {
+    if (this.data.pendingImages.length > 0) {
       const that = this;
 
       wx.showModal({
         title: '放弃未上传图片',
-        content:
-          '关闭后，尚未上传的临时图片将被移除。确定关闭吗？',
+        content: '关闭后，尚未上传的临时图片将被移除。确定关闭吗？',
 
         success: function (result) {
           if (result.confirm) {
@@ -855,7 +675,6 @@ Page({
    * 无确认地重置表单状态。
    */
   resetForm: function () {
-
     this.setData({
       formVisible: false,
       editingId: null,
@@ -865,6 +684,17 @@ Page({
       formImages: [],
       legacyCoverDisplayUrl: '',
       pendingImages: [],
+      ocrLoading: false,
+      ocrBlocks: [],
+      ocrFallbackBlocks: [],
+      ocrImagePath: '',
+      ocrImageWidth: 0,
+      ocrImageHeight: 0,
+      ocrScanCompleted: false,
+      ocrSelectedBlockIndex: null,
+      ocrSelectedText: '',
+      ocrSelectedCategoryIndex: -1,
+      ocrZoomVisible: false,
 
       formData: {
         dishType: 'NORMAL',
@@ -896,25 +726,202 @@ Page({
 
   inputName: function (event) {
     this.setData({
-      'formData.name':
-        event.detail.value
+      'formData.name': event.detail.value
     });
   },
 
   inputPrice: function (event) {
     this.setData({
-      'formData.price':
-        event.detail.value
+      'formData.price': event.detail.value
     });
   },
 
-  inputDescription: function (
-    event
-  ) {
+  inputDescription: function (event) {
     this.setData({
-      'formData.description':
-        event.detail.value
+      'formData.description': event.detail.value
     });
+  },
+
+  /** 选择临时图片并识别其中的文字。 */
+  chooseOcrImage: function () {
+    if (this.data.ocrLoading || this.data.submitting || this.data.formLoading) {
+      return;
+    }
+
+    const that = this;
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sourceType: ['album', 'camera'],
+      sizeType: ['compressed'],
+      success: function (result) {
+        const file = result && result.tempFiles && result.tempFiles[0];
+        if (!file || !file.tempFilePath) {
+          wx.showToast({ title: '没有选择有效图片', icon: 'none' });
+          return;
+        }
+        if (Number(file.size) > MAX_IMAGE_SIZE) {
+          wx.showToast({ title: '图片大小不能超过5MB', icon: 'none' });
+          return;
+        }
+
+        const sequence = (that.ocrRequestSequence || 0) + 1;
+        that.ocrRequestSequence = sequence;
+        that.setData({
+          ocrLoading: true,
+          ocrBlocks: [],
+          ocrFallbackBlocks: [],
+          ocrImagePath: file.tempFilePath,
+          ocrImageWidth: 0,
+          ocrImageHeight: 0,
+          ocrScanCompleted: false,
+          ocrSelectedBlockIndex: null,
+          ocrSelectedText: '',
+          ocrSelectedCategoryIndex: -1,
+          ocrZoomVisible: false
+        });
+        Promise.all([
+          loadOcrImageSize(file.tempFilePath, file),
+          dishApi.recognizeDishText(file.tempFilePath)
+        ])
+          .then(function (results) {
+            if (sequence !== that.ocrRequestSequence) return;
+            const imageSize = results[0];
+            const resultData = results[1];
+            const blocks = Array.isArray(resultData.blocks) ? resultData.blocks : [];
+            const categories = that.data.categories || [];
+            const normalizedBlocks = ocrUtil.normalizeBlocks(blocks, imageSize, categories);
+            const fallbackBlocks = normalizedBlocks.filter(function (block) {
+              return !block.hasBounds;
+            });
+            const positionedBlocks = normalizedBlocks.filter(function (block) {
+              return block.hasBounds;
+            });
+
+            that.setData({
+              ocrLoading: false,
+              ocrBlocks: positionedBlocks,
+              ocrFallbackBlocks: fallbackBlocks,
+              ocrImageWidth: imageSize.width,
+              ocrImageHeight: imageSize.height,
+              ocrScanCompleted: true
+            });
+            if (!normalizedBlocks.length) {
+              wx.showToast({ title: '图片中没有识别到文字', icon: 'none' });
+            }
+          })
+          .catch(function (error) {
+            if (sequence !== that.ocrRequestSequence) return;
+            that.setData({ ocrLoading: false });
+            wx.showToast({
+              title: error && error.message ? error.message : '文字识别失败',
+              icon: 'none',
+              duration: 3000
+            });
+          });
+      }
+    });
+  },
+
+  openOcrZoom: function () {
+    if (!this.data.ocrScanCompleted || !this.data.ocrImagePath) {
+      return;
+    }
+    const systemInfo = wx.getSystemInfoSync();
+    const screenWidth = Number(systemInfo.windowWidth) || 375;
+    const screenHeight = Number(systemInfo.windowHeight) || 667;
+    const scale = 1.8;
+    this.setData({
+      ocrZoomVisible: true,
+      ocrZoomScale: scale,
+      ocrZoomScaleText: Math.round(scale * 100) + '%',
+      ocrZoomWidth: Math.round(screenWidth * scale),
+      ocrZoomFontSize: Math.round(((9 * screenWidth) / 375) * scale * 10) / 10,
+      ocrZoomHeight: Math.max(240, screenHeight - 180)
+    });
+  },
+
+  closeOcrZoom: function () {
+    this.setData({ ocrZoomVisible: false });
+  },
+
+  changeOcrZoom: function (event) {
+    const delta = Number(event.currentTarget.dataset.delta);
+    const scale = Math.max(1, Math.min(3, Math.round((this.data.ocrZoomScale + delta) * 10) / 10));
+    const systemInfo = wx.getSystemInfoSync();
+    const screenWidth = Number(systemInfo.windowWidth) || 375;
+    this.setData({
+      ocrZoomScale: scale,
+      ocrZoomScaleText: Math.round(scale * 100) + '%',
+      ocrZoomWidth: Math.round(screenWidth * scale),
+      ocrZoomFontSize: Math.round(((9 * screenWidth) / 375) * scale * 10) / 10
+    });
+  },
+
+  clearOcrBlocks: function () {
+    this.ocrRequestSequence = (this.ocrRequestSequence || 0) + 1;
+    this.setData({
+      ocrLoading: false,
+      ocrBlocks: [],
+      ocrFallbackBlocks: [],
+      ocrImagePath: '',
+      ocrImageWidth: 0,
+      ocrImageHeight: 0,
+      ocrScanCompleted: false,
+      ocrSelectedBlockIndex: null,
+      ocrSelectedText: '',
+      ocrSelectedCategoryIndex: -1,
+      ocrZoomVisible: false
+    });
+  },
+
+  selectOcrBlock: function (event) {
+    const blockIndex = Number(event.currentTarget.dataset.blockIndex);
+    const block = this.data.ocrBlocks.concat(this.data.ocrFallbackBlocks).find(function (item) {
+      return Number(item.index) === blockIndex;
+    });
+    if (!block) {
+      return;
+    }
+    this.setData({
+      ocrSelectedBlockIndex: block.index,
+      ocrSelectedText: block.text,
+      ocrSelectedCategoryIndex: block.matchedCategoryIndex
+    });
+  },
+
+  fillOcrField: function (event) {
+    const blockIndex = Number(event.currentTarget.dataset.blockIndex);
+    const field = String(event.currentTarget.dataset.field || '');
+    const block = this.data.ocrBlocks.concat(this.data.ocrFallbackBlocks).find(function (item) {
+      return Number(item.index) === blockIndex;
+    });
+    if (!block || !block.text) {
+      return;
+    }
+    const fillText = String(block.fillText || normalizeOcrFillText(block.text)).trim();
+
+    if (field === 'name') {
+      this.setData({ 'formData.name': fillText });
+    } else if (field === 'description') {
+      const current = String(this.data.formData.description || '').trim();
+      const next = current ? current + '\n' + fillText : fillText;
+      this.setData({ 'formData.description': next.slice(0, 500) });
+    } else if (field === 'detailDescription') {
+      const current = String(this.data.formData.detailDescription || '').trim();
+      const next = current ? current + '\n' + fillText : fillText;
+      this.setData({ 'formData.detailDescription': next.slice(0, 10000) });
+    } else if (field === 'category' && block.matchedCategoryIndex >= 0) {
+      this.setData({
+        formCategoryIndex: block.matchedCategoryIndex,
+        'formData.categoryId': this.data.categories[block.matchedCategoryIndex].id
+      });
+    } else {
+      return;
+    }
+
+    this.setData({ ocrZoomVisible: false });
+    wx.showToast({ title: '已填入表单', icon: 'success', duration: 1000 });
   },
 
   changeDishType: function (event) {
@@ -952,24 +959,21 @@ Page({
   inputPackageGroupName: function (event) {
     const groupIndex = Number(event.currentTarget.dataset.groupIndex);
     this.setData({
-      ['packageGroups[' + groupIndex + '].name']:
-        event.detail.value
+      ['packageGroups[' + groupIndex + '].name']: event.detail.value
     });
   },
 
   inputPackageRequiredQuantity: function (event) {
     const groupIndex = Number(event.currentTarget.dataset.groupIndex);
     this.setData({
-      ['packageGroups[' + groupIndex + '].requiredQuantity']:
-        event.detail.value
+      ['packageGroups[' + groupIndex + '].requiredQuantity']: event.detail.value
     });
   },
 
   togglePackageGroup: function (event) {
     const groupIndex = Number(event.currentTarget.dataset.groupIndex);
     this.setData({
-      ['packageGroups[' + groupIndex + '].status']:
-        event.detail.value ? 1 : 0
+      ['packageGroups[' + groupIndex + '].status']: event.detail.value ? 1 : 0
     });
   },
 
@@ -1126,17 +1130,21 @@ Page({
     const groupIndex = Number(event.currentTarget.dataset.groupIndex);
     const sourceIndex = Number(event.currentTarget.dataset.optionIndex);
     const touch = event.touches && event.touches[0];
-    const option = this.data.packageGroups[groupIndex] &&
+    const option =
+      this.data.packageGroups[groupIndex] &&
       this.data.packageGroups[groupIndex].options[sourceIndex];
     if (!touch || !option) return;
     const that = this;
-    wx.createSelectorQuery().selectAll('.package-option').boundingClientRect(
-      function (allRects) {
-        const rects = (allRects || []).filter(function (rect) {
-          return Number(rect.dataset.groupIndex) === groupIndex;
-        }).sort(function (left, right) {
-          return Number(left.dataset.optionIndex) - Number(right.dataset.optionIndex);
-        });
+    wx.createSelectorQuery()
+      .selectAll('.package-option')
+      .boundingClientRect(function (allRects) {
+        const rects = (allRects || [])
+          .filter(function (rect) {
+            return Number(rect.dataset.groupIndex) === groupIndex;
+          })
+          .sort(function (left, right) {
+            return Number(left.dataset.optionIndex) - Number(right.dataset.optionIndex);
+          });
         const sourceRect = rects[sourceIndex];
         if (!sourceRect) return;
         that.setData({
@@ -1157,11 +1165,9 @@ Page({
             dropping: false
           }
         });
-        that.updatePackageOptionDragOffsets(
-          groupIndex, sourceIndex, sourceIndex, rects
-        );
-      }
-    ).exec();
+        that.updatePackageOptionDragOffsets(groupIndex, sourceIndex, sourceIndex, rects);
+      })
+      .exec();
   },
 
   movePackageOptionDrag: function (event) {
@@ -1189,7 +1195,10 @@ Page({
     this.setData(updates);
     if (targetIndex !== drag.targetIndex) {
       this.updatePackageOptionDragOffsets(
-        drag.groupIndex, drag.sourceIndex, targetIndex, drag.rects
+        drag.groupIndex,
+        drag.sourceIndex,
+        targetIndex,
+        drag.rects
       );
     }
   },
@@ -1268,12 +1277,9 @@ Page({
     }
 
     this.setData({
-      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishId']:
-        candidate.id,
-      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishName']:
-        candidate.name,
-      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishPickerIndex']:
-        dishIndex
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishId']: candidate.id,
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishName']: candidate.name,
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].dishPickerIndex']: dishIndex
     });
   },
 
@@ -1290,8 +1296,9 @@ Page({
     const groupIndex = Number(event.currentTarget.dataset.groupIndex);
     const optionIndex = Number(event.currentTarget.dataset.optionIndex);
     this.setData({
-      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].status']:
-        event.detail.value ? 1 : 0
+      ['packageGroups[' + groupIndex + '].options[' + optionIndex + '].status']: event.detail.value
+        ? 1
+        : 0
     });
   },
 
@@ -1341,41 +1348,28 @@ Page({
     this.setData({ packageGroups: groups });
   },
 
-  inputDetailDescription: function (
-    event
-  ) {
+  inputDetailDescription: function (event) {
     this.setData({
-      'formData.detailDescription':
-        event.detail.value
+      'formData.detailDescription': event.detail.value
     });
   },
 
   /**
    * 修改所属分类。
    */
-  changeFormCategory: function (
-    event
-  ) {
-    const index =
-      Number(
-        event.detail.value
-      );
+  changeFormCategory: function (event) {
+    const index = Number(event.detail.value);
 
-    const category =
-      this.data.categories[
-        index
-      ];
+    const category = this.data.categories[index];
 
     if (!category) {
       return;
     }
 
     this.setData({
-      formCategoryIndex:
-        index,
+      formCategoryIndex: index,
 
-      'formData.categoryId':
-        category.id
+      'formData.categoryId': category.id
     });
   },
 
@@ -1390,50 +1384,26 @@ Page({
       that.data.formLoading ||
       that.data.uploadingImages ||
       that.data.imageOperation ||
+      that.data.ocrLoading ||
       that.data.packageSaving
     ) {
       return;
     }
 
-    const name = String(
-      that.data.formData.name ||
-      ''
-    ).trim();
+    const name = String(that.data.formData.name || '').trim();
 
-    const price =
-      Number(
-        that.data.formData.price
-      );
+    const price = Number(that.data.formData.price);
 
-    const categoryId =
-      Number(
-        that.data
-          .formData.categoryId
-      );
+    const categoryId = Number(that.data.formData.categoryId);
 
-    const description =
-      String(
-        that.data
-          .formData.description ||
-        ''
-      ).trim();
+    const description = String(that.data.formData.description || '').trim();
 
-    const detailDescription =
-      String(
-        that.data
-          .formData
-          .detailDescription ||
-        ''
-      ).trim();
+    const detailDescription = String(that.data.formData.detailDescription || '').trim();
 
     const imageUrl =
       that.data.formImages.length > 0
-        ? that.data.formImages[0]
-            .imageUrl
-        : String(
-            that.data.formData
-              .imageUrl || ''
-          ).trim();
+        ? that.data.formImages[0].imageUrl
+        : String(that.data.formData.imageUrl || '').trim();
 
     if (!name) {
       wx.showToast({
@@ -1444,23 +1414,16 @@ Page({
       return;
     }
 
-    if (
-      isNaN(price) ||
-      price <= 0
-    ) {
+    if (isNaN(price) || price <= 0) {
       wx.showToast({
-        title:
-          '请输入大于0的菜品价格',
+        title: '请输入大于0的菜品价格',
         icon: 'none'
       });
 
       return;
     }
 
-    if (
-      isNaN(categoryId) ||
-      categoryId <= 0
-    ) {
+    if (isNaN(categoryId) || categoryId <= 0) {
       wx.showToast({
         title: '请选择所属分类',
         icon: 'none'
@@ -1469,12 +1432,9 @@ Page({
       return;
     }
 
-    if (
-      description.length > 500
-    ) {
+    if (description.length > 500) {
       wx.showToast({
-        title:
-          '菜品描述不能超过500个字符',
+        title: '菜品描述不能超过500个字符',
         icon: 'none'
       });
 
@@ -1483,21 +1443,16 @@ Page({
 
     if (imageUrl.length > 1000) {
       wx.showToast({
-        title:
-          '图片地址不能超过1000个字符',
+        title: '图片地址不能超过1000个字符',
         icon: 'none'
       });
 
       return;
     }
 
-    if (
-      detailDescription.length >
-      10000
-    ) {
+    if (detailDescription.length > 10000) {
       wx.showToast({
-        title:
-          '详细描述不能超过10000个字符',
+        title: '详细描述不能超过10000个字符',
         icon: 'none'
       });
 
@@ -1505,28 +1460,20 @@ Page({
     }
 
     const requestData = {
-      dishType:
-        that.data.formData.dishType || 'NORMAL',
+      dishType: that.data.formData.dishType || 'NORMAL',
       name: name,
       price: price,
-      categoryId:
-        categoryId,
-      description:
-        description,
-      detailDescription:
-        detailDescription,
-      imageUrl:
-        imageUrl
+      categoryId: categoryId,
+      description: description,
+      detailDescription: detailDescription,
+      imageUrl: imageUrl
     };
 
     let packageRequest = null;
 
     if (requestData.dishType === 'PACKAGE') {
       try {
-        packageRequest =
-          buildPackageRequest(
-            that.data.packageGroups
-          );
+        packageRequest = buildPackageRequest(that.data.packageGroups);
       } catch (error) {
         wx.showToast({
           title: error.message,
@@ -1537,8 +1484,7 @@ Page({
       }
     }
 
-    const editingId =
-      that.data.editingId;
+    const editingId = that.data.editingId;
 
     that.setData({
       submitting: true
@@ -1546,37 +1492,18 @@ Page({
 
     const requestPromise =
       editingId === null
-        ? dishApi.addDish(
-            requestData
-          )
-        : dishApi.updateDish(
-            editingId,
-            requestData
-          );
+        ? dishApi.addDish(requestData)
+        : dishApi.updateDish(editingId, requestData);
 
     requestPromise
       .then(function (dish) {
-        console.log(
-          editingId === null
-            ? '[菜品新增成功]'
-            : '[菜品修改成功]',
-          dish
-        );
+        logger.log(editingId === null ? '[菜品新增成功]' : '[菜品修改成功]', dish);
 
-        const savedDishId =
-          Number(
-            editingId === null
-              ? dish.id
-              : editingId
-          );
+        const savedDishId = Number(editingId === null ? dish.id : editingId);
 
-        if (
-          isNaN(savedDishId) ||
-          savedDishId <= 0
-        ) {
+        if (isNaN(savedDishId) || savedDishId <= 0) {
           return Promise.reject({
-            message:
-              '菜品已保存，但没有取得有效菜品ID'
+            message: '菜品已保存，但没有取得有效菜品ID'
           });
         }
 
@@ -1585,51 +1512,38 @@ Page({
           formTitle: '修改菜品'
         });
 
-        return that
-          .uploadPendingImages(
-            savedDishId,
-            false
-          )
-          .then(function (summary) {
-            if (
-              packageRequest &&
-              summary.failCount <= 0
-            ) {
-              that.setData({
-                packageSaving: true
-              });
+        return that.uploadPendingImages(savedDishId, false).then(function (summary) {
+          if (packageRequest && summary.failCount <= 0) {
+            that.setData({
+              packageSaving: true
+            });
 
-              return dishApi
-                .saveManagePackageConfig(
-                  savedDishId,
-                  packageRequest
-                )
-                .then(function (packageConfig) {
-                  that.setData({
-                    packageSaving: false,
-                    packageGroups:
-                      normalizePackageGroups(
-                        packageConfig.groups,
-                        that.data.normalDishOptions
-                      )
-                  });
-
-                  return {
-                    dish: dish,
-                    summary: summary
-                  };
+            return dishApi
+              .saveManagePackageConfig(savedDishId, packageRequest)
+              .then(function (packageConfig) {
+                that.setData({
+                  packageSaving: false,
+                  packageGroups: normalizePackageGroups(
+                    packageConfig.groups,
+                    that.data.normalDishOptions
+                  )
                 });
-            }
 
-            return {
-              dish: dish,
-              summary: summary
-            };
-          });
+                return {
+                  dish: dish,
+                  summary: summary
+                };
+              });
+          }
+
+          return {
+            dish: dish,
+            summary: summary
+          };
+        });
       })
       .then(function (result) {
-        const summary =
-          result.summary;
+        const summary = result.summary;
 
         that.setData({
           submitting: false,
@@ -1652,20 +1566,14 @@ Page({
         that.resetForm();
 
         wx.showToast({
-          title:
-            editingId === null
-              ? '新增成功'
-              : '修改成功',
+          title: editingId === null ? '新增成功' : '修改成功',
           icon: 'success'
         });
 
         that.loadDataOnly(false);
       })
       .catch(function (error) {
-        console.error(
-          '[菜品保存失败]',
-          error
-        );
+        logger.error('[菜品保存失败]', error);
 
         that.setData({
           submitting: false,
@@ -1673,10 +1581,7 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '保存失败',
+          title: error && error.message ? error.message : '保存失败',
           icon: 'none',
           duration: 3000
         });
@@ -1687,12 +1592,8 @@ Page({
    * 从相册或相机选择菜品图片。
    */
   chooseDishImages: function () {
-    const formImages = Array.isArray(this.data.formImages)
-      ? this.data.formImages
-      : [];
-    const pendingImages = Array.isArray(this.data.pendingImages)
-      ? this.data.pendingImages
-      : [];
+    const formImages = Array.isArray(this.data.formImages) ? this.data.formImages : [];
+    const pendingImages = Array.isArray(this.data.pendingImages) ? this.data.pendingImages : [];
     if (
       this.data.formLoading ||
       this.data.submitting ||
@@ -1702,13 +1603,9 @@ Page({
       return;
     }
 
-    const currentCount =
-      formImages.length +
-      pendingImages.length;
+    const currentCount = formImages.length + pendingImages.length;
 
-    const remaining =
-      MAX_DISH_IMAGES -
-      currentCount;
+    const remaining = MAX_DISH_IMAGES - currentCount;
 
     if (remaining <= 0) {
       wx.showToast({
@@ -1724,78 +1621,51 @@ Page({
     wx.chooseMedia({
       count: remaining,
       mediaType: ['image'],
-      sourceType: [
-        'album',
-        'camera'
-      ],
+      sourceType: ['album', 'camera'],
       sizeType: ['compressed'],
 
       success: function (result) {
-        const tempFiles =
-          Array.isArray(result.tempFiles)
-            ? result.tempFiles
-            : [];
+        const tempFiles = Array.isArray(result.tempFiles) ? result.tempFiles : [];
 
         const accepted = [];
         let rejectedCount = 0;
 
-        tempFiles.forEach(
-          function (file) {
-            const fileSize =
-              Number(file.size) || 0;
+        tempFiles.forEach(function (file) {
+          const fileSize = Number(file.size) || 0;
 
-            if (
-              !file.tempFilePath ||
-              fileSize <= 0 ||
-              fileSize > MAX_IMAGE_SIZE
-            ) {
-              rejectedCount += 1;
-              return;
-            }
-
-            pendingImageSequence += 1;
-
-            accepted.push({
-              localId:
-                'pending-' +
-                Date.now() +
-                '-' +
-                pendingImageSequence,
-              tempFilePath:
-                file.tempFilePath,
-              fileSize: fileSize,
-              status: 'pending',
-              errorMessage: ''
-            });
+          if (!file.tempFilePath || fileSize <= 0 || fileSize > MAX_IMAGE_SIZE) {
+            rejectedCount += 1;
+            return;
           }
-        );
+
+          pendingImageSequence += 1;
+
+          accepted.push({
+            localId: 'pending-' + Date.now() + '-' + pendingImageSequence,
+            tempFilePath: file.tempFilePath,
+            fileSize: fileSize,
+            status: 'pending',
+            errorMessage: ''
+          });
+        });
 
         that.setData({
-          pendingImages:
-            (Array.isArray(that.data.pendingImages)
-              ? that.data.pendingImages
-              : [])
-              .concat(accepted)
+          pendingImages: (Array.isArray(that.data.pendingImages)
+            ? that.data.pendingImages
+            : []
+          ).concat(accepted)
         });
 
         if (rejectedCount > 0) {
           wx.showToast({
-            title:
-              rejectedCount +
-              '张图片无效或超过5MB',
+            title: rejectedCount + '张图片无效或超过5MB',
             icon: 'none',
             duration: 3000
           });
         }
 
-        if (
-          accepted.length > 0 &&
-          that.data.editingId !== null
-        ) {
-          that.uploadPendingImages(
-            that.data.editingId,
-            true
-          );
+        if (accepted.length > 0 && that.data.editingId !== null) {
+          that.uploadPendingImages(that.data.editingId, true);
         }
       }
     });
@@ -1804,10 +1674,7 @@ Page({
   /**
    * 顺序上传当前所有待处理或失败图片。
    */
-  uploadPendingImages: function (
-    dishId,
-    showResult
-  ) {
+  uploadPendingImages: function (dishId, showResult) {
     const that = this;
 
     if (that.data.uploadingImages) {
@@ -1817,18 +1684,11 @@ Page({
       });
     }
 
-    const queue =
-      (Array.isArray(that.data.pendingImages)
-        ? that.data.pendingImages
-        : []).filter(
-        function (image) {
-          return (
-            image.status ===
-              'pending' ||
-            image.status === 'failed'
-          );
-        }
-      );
+    const queue = (Array.isArray(that.data.pendingImages) ? that.data.pendingImages : []).filter(
+      function (image) {
+        return image.status === 'pending' || image.status === 'failed';
+      }
+    );
 
     if (queue.length <= 0) {
       return Promise.resolve({
@@ -1853,9 +1713,7 @@ Page({
         if (showResult) {
           if (failCount > 0) {
             wx.showToast({
-              title:
-                failCount +
-                '张图片上传失败，可重试',
+              title: failCount + '张图片上传失败，可重试',
               icon: 'none',
               duration: 3000
             });
@@ -1875,67 +1733,39 @@ Page({
 
       const pending = queue[index];
 
-      that.updatePendingImage(
-        pending.localId,
-        {
-          status: 'uploading',
-          errorMessage: ''
-        }
-      );
+      that.updatePendingImage(pending.localId, {
+        status: 'uploading',
+        errorMessage: ''
+      });
 
       return dishApi
-        .uploadDishImage(
-          dishId,
-          pending.tempFilePath
-        )
+        .uploadDishImage(dishId, pending.tempFilePath)
         .then(function (image) {
           successCount += 1;
 
-          const remainingPending =
-            (Array.isArray(that.data.pendingImages)
-              ? that.data.pendingImages
-              : [])
-              .filter(
-                function (item) {
-                  return (
-                    item.localId !==
-                    pending.localId
-                  );
-                }
-              );
+          const remainingPending = (
+            Array.isArray(that.data.pendingImages) ? that.data.pendingImages : []
+          ).filter(function (item) {
+            return item.localId !== pending.localId;
+          });
 
-          const formImages =
-            normalizeImages(
-              (Array.isArray(that.data.formImages)
-                ? that.data.formImages
-                : [])
-                .concat([image])
-            );
+          const formImages = normalizeImages(
+            (Array.isArray(that.data.formImages) ? that.data.formImages : []).concat([image])
+          );
 
           that.setData({
-            pendingImages:
-              remainingPending,
+            pendingImages: remainingPending,
             formImages: formImages,
-            'formData.imageUrl':
-              formImages.length > 0
-                ? formImages[0]
-                    .imageUrl
-                : ''
+            'formData.imageUrl': formImages.length > 0 ? formImages[0].imageUrl : ''
           });
         })
         .catch(function (error) {
           failCount += 1;
 
-          that.updatePendingImage(
-            pending.localId,
-            {
-              status: 'failed',
-              errorMessage:
-                error && error.message
-                  ? error.message
-                  : '上传失败'
-            }
-          );
+          that.updatePendingImage(pending.localId, {
+            status: 'failed',
+            errorMessage: error && error.message ? error.message : '上传失败'
+          });
         })
         .then(function () {
           return uploadNext(index + 1);
@@ -1945,29 +1775,17 @@ Page({
     return uploadNext(0);
   },
 
-  updatePendingImage: function (
-    localId,
-    changes
-  ) {
+  updatePendingImage: function (localId, changes) {
     this.setData({
-      pendingImages:
-        (Array.isArray(this.data.pendingImages)
-          ? this.data.pendingImages
-          : []).map(
-          function (image) {
-            if (
-              image.localId !== localId
-            ) {
-              return image;
-            }
-
-            return Object.assign(
-              {},
-              image,
-              changes
-            );
+      pendingImages: (Array.isArray(this.data.pendingImages) ? this.data.pendingImages : []).map(
+        function (image) {
+          if (image.localId !== localId) {
+            return image;
           }
-        )
+
+          return Object.assign({}, image, changes);
+        }
+      )
     });
   },
 
@@ -1981,10 +1799,7 @@ Page({
       return;
     }
 
-    this.uploadPendingImages(
-      this.data.editingId,
-      true
-    );
+    this.uploadPendingImages(this.data.editingId, true);
   },
 
   removePendingImage: function (event) {
@@ -1992,36 +1807,21 @@ Page({
       return;
     }
 
-    const localId =
-      event.currentTarget
-        .dataset.id;
+    const localId = event.currentTarget.dataset.id;
 
     this.setData({
-      pendingImages:
-        this.data.pendingImages
-          .filter(
-            function (image) {
-              return (
-                image.localId !==
-                localId
-              );
-            }
-          )
+      pendingImages: this.data.pendingImages.filter(function (image) {
+        return image.localId !== localId;
+      })
     });
   },
 
   deleteFormImage: function (event) {
-    if (
-      this.data.uploadingImages ||
-      this.data.imageOperation
-    ) {
+    if (this.data.uploadingImages || this.data.imageOperation) {
       return;
     }
 
-    const imageId =
-      Number(
-        event.currentTarget.dataset.id
-      );
+    const imageId = Number(event.currentTarget.dataset.id);
 
     if (isNaN(imageId)) {
       return;
@@ -2031,8 +1831,7 @@ Page({
 
     wx.showModal({
       title: '删除图片',
-      content:
-        '删除后无法从系统恢复，确定继续吗？',
+      content: '删除后无法从系统恢复，确定继续吗？',
 
       success: function (result) {
         if (!result.confirm) {
@@ -2040,27 +1839,18 @@ Page({
         }
 
         that.setData({
-          imageOperation:
-            'delete-' + imageId
+          imageOperation: 'delete-' + imageId
         });
 
         dishApi
-          .deleteDishImage(
-            that.data.editingId,
-            imageId
-          )
+          .deleteDishImage(that.data.editingId, imageId)
           .then(function (images) {
-            const normalized =
-              normalizeImages(images);
+            const normalized = normalizeImages(images);
 
             that.setData({
               imageOperation: '',
               formImages: normalized,
-              'formData.imageUrl':
-                normalized.length > 0
-                  ? normalized[0]
-                      .imageUrl
-                  : ''
+              'formData.imageUrl': normalized.length > 0 ? normalized[0].imageUrl : ''
             });
 
             wx.showToast({
@@ -2074,10 +1864,7 @@ Page({
             });
 
             wx.showToast({
-              title:
-                error && error.message
-                  ? error.message
-                  : '图片删除失败',
+              title: error && error.message ? error.message : '图片删除失败',
               icon: 'none'
             });
           });
@@ -2086,82 +1873,46 @@ Page({
   },
 
   moveFormImage: function (event) {
-    const index =
-      Number(
-        event.currentTarget
-          .dataset.index
-      );
-    const direction =
-      Number(
-        event.currentTarget
-          .dataset.direction
-      );
+    const index = Number(event.currentTarget.dataset.index);
+    const direction = Number(event.currentTarget.dataset.direction);
 
-    const targetIndex =
-      index + direction;
+    const targetIndex = index + direction;
 
     if (
       isNaN(index) ||
       isNaN(direction) ||
       targetIndex < 0 ||
-      targetIndex >=
-        this.data.formImages.length
+      targetIndex >= this.data.formImages.length
     ) {
       return;
     }
 
-    const reordered =
-      this.data.formImages.slice();
+    const reordered = this.data.formImages.slice();
 
     const temporary = reordered[index];
-    reordered[index] =
-      reordered[targetIndex];
+    reordered[index] = reordered[targetIndex];
     reordered[targetIndex] = temporary;
 
-    this.submitImageOrder(
-      reordered,
-      '图片顺序已更新'
-    );
+    this.submitImageOrder(reordered, '图片顺序已更新');
   },
 
   setImageCover: function (event) {
-    const index =
-      Number(
-        event.currentTarget
-          .dataset.index
-      );
+    const index = Number(event.currentTarget.dataset.index);
 
-    if (
-      isNaN(index) ||
-      index <= 0 ||
-      index >=
-        this.data.formImages.length
-    ) {
+    if (isNaN(index) || index <= 0 || index >= this.data.formImages.length) {
       return;
     }
 
-    const reordered =
-      this.data.formImages.slice();
-    const selected =
-      reordered.splice(index, 1)[0];
+    const reordered = this.data.formImages.slice();
+    const selected = reordered.splice(index, 1)[0];
 
     reordered.unshift(selected);
 
-    this.submitImageOrder(
-      reordered,
-      '封面已更新'
-    );
+    this.submitImageOrder(reordered, '封面已更新');
   },
 
-  submitImageOrder: function (
-    reordered,
-    successTitle
-  ) {
-    if (
-      this.data.editingId === null ||
-      this.data.uploadingImages ||
-      this.data.imageOperation
-    ) {
+  submitImageOrder: function (reordered, successTitle) {
+    if (this.data.editingId === null || this.data.uploadingImages || this.data.imageOperation) {
       return;
     }
 
@@ -2174,23 +1925,17 @@ Page({
     dishApi
       .reorderDishImages(
         that.data.editingId,
-        reordered.map(
-          function (image) {
-            return image.id;
-          }
-        )
+        reordered.map(function (image) {
+          return image.id;
+        })
       )
       .then(function (images) {
-        const normalized =
-          normalizeImages(images);
+        const normalized = normalizeImages(images);
 
         that.setData({
           imageOperation: '',
           formImages: normalized,
-          'formData.imageUrl':
-            normalized.length > 0
-              ? normalized[0].imageUrl
-              : ''
+          'formData.imageUrl': normalized.length > 0 ? normalized[0].imageUrl : ''
         });
 
         wx.showToast({
@@ -2204,20 +1949,14 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '图片顺序更新失败',
+          title: error && error.message ? error.message : '图片顺序更新失败',
           icon: 'none'
         });
       });
   },
 
   clearLegacyCover: function () {
-    if (
-      this.data.formImages.length > 0 ||
-      this.data.uploadingImages
-    ) {
+    if (this.data.formImages.length > 0 || this.data.uploadingImages) {
       return;
     }
 
@@ -2228,14 +1967,10 @@ Page({
   },
 
   previewFormImage: function (event) {
-    const current =
-      event.currentTarget.dataset.url;
-    const urls =
-      this.data.formImages.map(
-        function (image) {
-          return image.displayUrl;
-        }
-      );
+    const current = event.currentTarget.dataset.url;
+    const urls = this.data.formImages.map(function (image) {
+      return image.displayUrl;
+    });
 
     if (current && urls.length > 0) {
       wx.previewImage({
@@ -2246,14 +1981,10 @@ Page({
   },
 
   previewPendingImage: function (event) {
-    const current =
-      event.currentTarget.dataset.url;
-    const urls =
-      this.data.pendingImages.map(
-        function (image) {
-          return image.tempFilePath;
-        }
-      );
+    const current = event.currentTarget.dataset.url;
+    const urls = this.data.pendingImages.map(function (image) {
+      return image.tempFilePath;
+    });
 
     if (current && urls.length > 0) {
       wx.previewImage({
@@ -2264,9 +1995,7 @@ Page({
   },
 
   previewLegacyCover: function () {
-    const url = buildImageUrl(
-      this.data.formData.imageUrl
-    );
+    const url = buildImageUrl(this.data.formData.imageUrl);
 
     if (url) {
       wx.previewImage({
@@ -2280,26 +2009,15 @@ Page({
    * 点击下架。
    */
   handleDown: function (event) {
-    const dishId =
-      Number(
-        event.currentTarget
-          .dataset.id
-      );
+    const dishId = Number(event.currentTarget.dataset.id);
 
-    const dishName =
-      String(
-        event.currentTarget
-          .dataset.name || ''
-      );
+    const dishName = String(event.currentTarget.dataset.name || '');
 
     if (isNaN(dishId)) {
       return;
     }
 
-    if (
-      this.data.operatingId !==
-      null
-    ) {
+    if (this.data.operatingId !== null) {
       return;
     }
 
@@ -2307,20 +2025,14 @@ Page({
 
     wx.showModal({
       title: '下架菜品',
-      content:
-        '下架“' +
-        dishName +
-        '”后，顾客菜单将不能看到该菜品。确定继续吗？',
+      content: '下架“' + dishName + '”后，顾客菜单将不能看到该菜品。确定继续吗？',
 
       success: function (result) {
         if (!result.confirm) {
           return;
         }
 
-        that.changeDishStatus(
-          dishId,
-          'down'
-        );
+        that.changeDishStatus(dishId, 'down');
       }
     });
   },
@@ -2329,26 +2041,15 @@ Page({
    * 点击上架。
    */
   handleUp: function (event) {
-    const dishId =
-      Number(
-        event.currentTarget
-          .dataset.id
-      );
+    const dishId = Number(event.currentTarget.dataset.id);
 
-    const dishName =
-      String(
-        event.currentTarget
-          .dataset.name || ''
-      );
+    const dishName = String(event.currentTarget.dataset.name || '');
 
     if (isNaN(dishId)) {
       return;
     }
 
-    if (
-      this.data.operatingId !==
-      null
-    ) {
+    if (this.data.operatingId !== null) {
       return;
     }
 
@@ -2356,20 +2057,14 @@ Page({
 
     wx.showModal({
       title: '上架菜品',
-      content:
-        '确定上架“' +
-        dishName +
-        '”吗？',
+      content: '确定上架“' + dishName + '”吗？',
 
       success: function (result) {
         if (!result.confirm) {
           return;
         }
 
-        that.changeDishStatus(
-          dishId,
-          'up'
-        );
+        that.changeDishStatus(dishId, 'up');
       }
     });
   },
@@ -2377,34 +2072,19 @@ Page({
   /**
    * 上下架操作。
    */
-  changeDishStatus: function (
-    dishId,
-    operation
-  ) {
+  changeDishStatus: function (dishId, operation) {
     const that = this;
 
     that.setData({
-      operatingId:
-        dishId,
-      operatingType:
-        operation
+      operatingId: dishId,
+      operatingType: operation
     });
 
-    const requestPromise =
-      operation === 'up'
-        ? dishApi.upDish(dishId)
-        : dishApi.downDish(
-            dishId
-          );
+    const requestPromise = operation === 'up' ? dishApi.upDish(dishId) : dishApi.downDish(dishId);
 
     requestPromise
       .then(function (dish) {
-        console.log(
-          operation === 'up'
-            ? '[菜品上架成功]'
-            : '[菜品下架成功]',
-          dish
-        );
+        logger.log(operation === 'up' ? '[菜品上架成功]' : '[菜品下架成功]', dish);
 
         that.setData({
           operatingId: null,
@@ -2412,20 +2092,14 @@ Page({
         });
 
         wx.showToast({
-          title:
-            operation === 'up'
-              ? '菜品已上架'
-              : '菜品已下架',
+          title: operation === 'up' ? '菜品已上架' : '菜品已下架',
           icon: 'success'
         });
 
         that.loadDataOnly(false);
       })
       .catch(function (error) {
-        console.error(
-          '[菜品状态修改失败]',
-          error
-        );
+        logger.error('[菜品状态修改失败]', error);
 
         that.setData({
           operatingId: null,
@@ -2433,10 +2107,7 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '操作失败',
+          title: error && error.message ? error.message : '操作失败',
           icon: 'none',
           duration: 3000
         });
@@ -2451,79 +2122,38 @@ Page({
 /**
  * 将后端相对图片地址转换为小程序可访问地址。
  */
-function buildImageUrl(imageUrl) {
-  const value = String(
-    imageUrl || ''
-  ).trim();
-
-  if (!value) {
-    return '';
-  }
-
-  if (/^https?:\/\//i.test(value)) {
-    return value;
-  }
-
-  return config.BASE_URL +
-    (value.indexOf('/') === 0
-      ? value
-      : '/' + value);
-}
 
 /**
  * 统一图片顺序、封面标记和展示URL。
  */
 function normalizeImages(images) {
-  const source =
-    Array.isArray(images)
-      ? images.slice()
-      : [];
+  const source = Array.isArray(images) ? images.slice() : [];
 
-  source.sort(
-    function (left, right) {
-      const sortDifference =
-        Number(left.sortOrder) -
-        Number(right.sortOrder);
+  source.sort(function (left, right) {
+    const sortDifference = Number(left.sortOrder) - Number(right.sortOrder);
 
-      if (sortDifference !== 0) {
-        return sortDifference;
-      }
-
-      return Number(left.id) -
-        Number(right.id);
+    if (sortDifference !== 0) {
+      return sortDifference;
     }
-  );
 
-  return source.map(
-    function (image, index) {
-      return Object.assign(
-        {},
-        image,
-        {
-          sortOrder: index,
-          cover: index === 0,
-          displayUrl:
-            buildImageUrl(
-              image.imageUrl
-            )
-        }
-      );
-    }
-  );
+    return Number(left.id) - Number(right.id);
+  });
+
+  return source.map(function (image, index) {
+    return Object.assign({}, image, {
+      sortOrder: index,
+      cover: index === 0,
+      displayUrl: buildImageUrl(image.imageUrl)
+    });
+  });
 }
 
 function normalizePackageGroups(groups, normalDishes) {
-  const source = Array.isArray(groups)
-    ? groups
-    : [];
-  const candidates = Array.isArray(normalDishes)
-    ? normalDishes
-    : [];
+  const source = Array.isArray(groups) ? groups : [];
+  const candidates = Array.isArray(normalDishes) ? normalDishes : [];
 
   return source.map(function (group, groupIndex) {
-    const options = Array.isArray(group.options)
-      ? group.options
-      : [];
+    const options = Array.isArray(group.options) ? group.options : [];
 
     return {
       id: group.id || null,
@@ -2536,11 +2166,9 @@ function normalizePackageGroups(groups, normalDishes) {
           : group.requiredQuantity
       ),
       options: options.map(function (option, optionIndex) {
-        let dishPickerIndex = candidates.findIndex(
-          function (dish) {
-            return Number(dish.id) === Number(option.dishId);
-          }
-        );
+        let dishPickerIndex = candidates.findIndex(function (dish) {
+          return Number(dish.id) === Number(option.dishId);
+        });
         if (dishPickerIndex < 0) {
           dishPickerIndex = 0;
         }
@@ -2551,8 +2179,7 @@ function normalizePackageGroups(groups, normalDishes) {
           imageUrl: option.imageUrl || '',
           displayImageUrl: buildImageUrl(option.imageUrl),
           dishPickerIndex: dishPickerIndex,
-          additionalPrice:
-            Number(option.additionalPrice || 0).toFixed(2),
+          additionalPrice: Number(option.additionalPrice || 0).toFixed(2),
           status: Number(option.status) === 0 ? 0 : 1,
           sortOrder: optionIndex,
           dragX: 0,
@@ -2583,9 +2210,7 @@ function buildPackageRequest(groups) {
 
   const result = groups.map(function (group, groupIndex) {
     const name = String(group.name || '').trim();
-    const options = Array.isArray(group.options)
-      ? group.options
-      : [];
+    const options = Array.isArray(group.options) ? group.options : [];
 
     if (!name) {
       throw new Error('第' + (groupIndex + 1) + '个分组名称不能为空');
@@ -2600,48 +2225,44 @@ function buildPackageRequest(groups) {
         : group.requiredQuantity
     ).trim();
     const requiredQuantity = Number(requiredQuantityText);
-    if (!/^\d+$/.test(requiredQuantityText) ||
-        requiredQuantity < 1 || requiredQuantity > 10) {
+    if (!/^\d+$/.test(requiredQuantityText) || requiredQuantity < 1 || requiredQuantity > 10) {
       throw new Error('分组“' + name + '”需要选择的份数必须是1至10的整数');
     }
 
     const usedDishIds = {};
     let hasEnabledOption = false;
     let hasZeroPrice = false;
-    const normalizedOptions = options.map(
-      function (option, optionIndex) {
-        const dishId = Number(option.dishId);
-        const priceText = String(option.additionalPrice).trim();
-        const additionalPrice = Number(priceText);
-        const enabled = Number(option.status) === 0 ? 0 : 1;
+    const normalizedOptions = options.map(function (option, optionIndex) {
+      const dishId = Number(option.dishId);
+      const priceText = String(option.additionalPrice).trim();
+      const additionalPrice = Number(priceText);
+      const enabled = Number(option.status) === 0 ? 0 : 1;
 
-        if (isNaN(dishId) || dishId <= 0) {
-          throw new Error('分组“' + name + '”存在无效菜品');
-        }
-        if (usedDishIds[dishId]) {
-          throw new Error('分组“' + name + '”不能重复选择同一菜品');
-        }
-        usedDishIds[dishId] = true;
-        if (!/^\d+(\.\d{1,2})?$/.test(priceText)
-            || isNaN(additionalPrice)) {
-          throw new Error('选项加价必须是非负两位小数');
-        }
-        if (enabled === 1) {
-          hasEnabledOption = true;
-          if (additionalPrice === 0) {
-            hasZeroPrice = true;
-          }
-        }
-
-        return {
-          id: option.id || null,
-          dishId: dishId,
-          additionalPrice: additionalPrice.toFixed(2),
-          sortOrder: optionIndex,
-          status: enabled
-        };
+      if (isNaN(dishId) || dishId <= 0) {
+        throw new Error('分组“' + name + '”存在无效菜品');
       }
-    );
+      if (usedDishIds[dishId]) {
+        throw new Error('分组“' + name + '”不能重复选择同一菜品');
+      }
+      usedDishIds[dishId] = true;
+      if (!/^\d+(\.\d{1,2})?$/.test(priceText) || isNaN(additionalPrice)) {
+        throw new Error('选项加价必须是非负两位小数');
+      }
+      if (enabled === 1) {
+        hasEnabledOption = true;
+        if (additionalPrice === 0) {
+          hasZeroPrice = true;
+        }
+      }
+
+      return {
+        id: option.id || null,
+        dishId: dishId,
+        additionalPrice: additionalPrice.toFixed(2),
+        sortOrder: optionIndex,
+        status: enabled
+      };
+    });
 
     const enabledGroup = Number(group.status) === 0 ? 0 : 1;
     if (enabledGroup === 1 && (!hasEnabledOption || !hasZeroPrice)) {

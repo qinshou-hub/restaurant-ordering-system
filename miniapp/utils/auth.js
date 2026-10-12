@@ -1,8 +1,9 @@
-const requestUtil =
-  require('./request');
+/** 身份模块：保存登录结果、验证会话及切换开发与微信登录。 */
+const logger = require('./logger');
 
-const config =
-  require('../config');
+const requestUtil = require('./request');
+
+const config = require('../config');
 
 const TOKEN_KEY = 'token';
 const USER_KEY = 'user';
@@ -11,10 +12,7 @@ const USER_KEY = 'user';
  * 保存登录接口返回的数据。
  */
 function saveLoginData(loginData) {
-  if (
-    !loginData ||
-    !loginData.token
-  ) {
+  if (!loginData || !loginData.token) {
     return Promise.reject({
       code: 'TOKEN_MISSING',
       message: '后端没有返回Token',
@@ -23,15 +21,9 @@ function saveLoginData(loginData) {
     });
   }
 
-  wx.setStorageSync(
-    TOKEN_KEY,
-    loginData.token
-  );
+  wx.setStorageSync(TOKEN_KEY, loginData.token);
 
-  wx.setStorageSync(
-    USER_KEY,
-    loginData.user || null
-  );
+  wx.setStorageSync(USER_KEY, loginData.user || null);
 
   return loginData;
 }
@@ -40,10 +32,7 @@ function saveLoginData(loginData) {
  * 保存 /api/users/me 返回的用户。
  */
 function saveCurrentUser(user) {
-  wx.setStorageSync(
-    USER_KEY,
-    user || null
-  );
+  wx.setStorageSync(USER_KEY, user || null);
 
   return user;
 }
@@ -51,10 +40,10 @@ function saveCurrentUser(user) {
 /**
  * 通用模拟登录。
  */
-function mockLoginByUser(
-  openid,
-  nickname
-) {
+function mockLoginByUser(openid, nickname) {
+  if (!config.DEV_MODE) {
+    return Promise.reject({ message: '模拟登录仅供开发环境使用', statusCode: 403 });
+  }
   return requestUtil
     .request({
       url: '/api/users/mock-login',
@@ -74,10 +63,7 @@ function mockLoginByUser(
  * 顾客模拟登录。
  */
 function mockCustomerLogin() {
-  return mockLoginByUser(
-    'miniapp_mock_customer_001',
-    '小程序测试顾客'
-  );
+  return mockLoginByUser('miniapp_mock_customer_001', '小程序测试顾客');
 }
 
 /**
@@ -91,17 +77,13 @@ function mockLogin() {
  * 商家模拟登录。
  */
 function mockMerchantLogin() {
-  return mockLoginByUser(
-    'miniapp_mock_merchant_001',
-    '小程序测试商家'
-  );
+  return mockLoginByUser('miniapp_mock_merchant_001', '小程序测试商家');
 }
 
 /**
  * 正式微信登录。
  *
- * 当前仅预留。
- * DEV_MODE=true 时不会自动调用这里。
+ * 使用临时 code 调用后端，由后端验证真实微信身份。
  */
 function wxLogin() {
   return getWxLoginCode()
@@ -123,37 +105,31 @@ function wxLogin() {
  * 调用微信 wx.login 获取临时code。
  */
 function getWxLoginCode() {
-  return new Promise(
-    function (resolve, reject) {
-      wx.login({
-        success: function (result) {
-          if (
-            result &&
-            result.code
-          ) {
-            resolve(result.code);
+  return new Promise(function (resolve, reject) {
+    wx.login({
+      success: function (result) {
+        if (result && result.code) {
+          resolve(result.code);
 
-            return;
-          }
-
-          reject({
-            code: 'WX_CODE_MISSING',
-            message:
-              '微信登录没有返回临时code',
-            data: result
-          });
-        },
-
-        fail: function (error) {
-          reject({
-            code: 'WX_LOGIN_FAILED',
-            message: '微信登录调用失败',
-            data: error
-          });
+          return;
         }
-      });
-    }
-  );
+
+        reject({
+          code: 'WX_CODE_MISSING',
+          message: '微信登录没有返回临时code',
+          data: result
+        });
+      },
+
+      fail: function (error) {
+        reject({
+          code: 'WX_LOGIN_FAILED',
+          message: '微信登录调用失败',
+          data: error
+        });
+      }
+    });
+  });
 }
 
 /**
@@ -169,6 +145,17 @@ function getCurrentUser() {
     .then(saveCurrentUser);
 }
 
+/** 商家页面复用同一身份检查；最终访问权限仍由后端安全链决定。 */
+function getMerchantUser() {
+  return getCurrentUser().then(function (user) {
+    const role = Number(user && user.role);
+    if (role !== 1 && role !== 2) {
+      return Promise.reject({ message: '当前账号没有商家权限', statusCode: 403 });
+    }
+    return user;
+  });
+}
+
 /**
  * 启动时确保用户已经登录。
  *
@@ -181,19 +168,16 @@ function ensureLogin() {
   const token = getToken();
 
   if (token) {
-    return getCurrentUser()
-      .catch(function (error) {
-        console.warn(
-          '[本地Token失效]',
-          error && error.statusCode
-            ? 'HTTP ' + error.statusCode
-            : '认证失败'
-        );
+    return getCurrentUser().catch(function (error) {
+      // 网络故障、服务器错误和权限不足不代表 Token 失效，保留登录并允许重试。
+      if (!error || error.statusCode !== 401) return Promise.reject(error);
+      logger.warn(
+        '[本地Token失效]',
+        error && error.statusCode ? 'HTTP ' + error.statusCode : '认证失败'
+      );
 
-        clearLogin();
-
-        return loginWithoutToken();
-      });
+      return loginWithoutToken();
+    });
   }
 
   return loginWithoutToken();
@@ -206,72 +190,54 @@ function loginWithoutToken() {
   if (config.DEV_MODE) {
     return Promise.reject({
       code: 'DEV_LOGIN_REQUIRED',
-      message:
-        '开发模式下请选择模拟登录身份'
+      message: '开发模式下请选择模拟登录身份'
     });
   }
 
-  return wxLogin()
-    .then(function (loginData) {
-      if (
-        loginData &&
-        loginData.user
-      ) {
-        return saveCurrentUser(
-          loginData.user
-        );
-      }
+  return wxLogin().then(function (loginData) {
+    if (loginData && loginData.user) {
+      return saveCurrentUser(loginData.user);
+    }
 
-      return getCurrentUser();
-    });
+    return getCurrentUser();
+  });
 }
 
 /**
  * 获取本地Token。
  */
 function getToken() {
-  return wx.getStorageSync(
-    TOKEN_KEY
-  );
+  return wx.getStorageSync(TOKEN_KEY);
 }
 
 /**
  * 获取本地用户。
  */
 function getLocalUser() {
-  return wx.getStorageSync(
-    USER_KEY
-  );
+  return wx.getStorageSync(USER_KEY);
 }
 
 /**
  * 清除登录状态。
  */
 function clearLogin() {
-  wx.removeStorageSync(
-    TOKEN_KEY
-  );
+  wx.removeStorageSync(TOKEN_KEY);
 
-  wx.removeStorageSync(
-    USER_KEY
-  );
+  wx.removeStorageSync(USER_KEY);
 }
 
 module.exports = {
+  getMerchantUser: getMerchantUser,
   mockLogin: mockLogin,
-  mockCustomerLogin:
-    mockCustomerLogin,
-  mockMerchantLogin:
-    mockMerchantLogin,
+  mockCustomerLogin: mockCustomerLogin,
+  mockMerchantLogin: mockMerchantLogin,
 
   wxLogin: wxLogin,
   ensureLogin: ensureLogin,
 
-  getCurrentUser:
-    getCurrentUser,
+  getCurrentUser: getCurrentUser,
   getToken: getToken,
-  getLocalUser:
-    getLocalUser,
+  getLocalUser: getLocalUser,
 
   clearLogin: clearLogin
 };

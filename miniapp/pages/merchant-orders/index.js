@@ -1,3 +1,6 @@
+/** 订单管理：状态筛选、接单和完成操作；后端负责最终状态校验。 */
+const logger = require('../../utils/logger');
+
 const auth = require('../../utils/auth');
 const orderApi = require('../../utils/order');
 
@@ -79,10 +82,7 @@ Page({
         wx.stopPullDownRefresh();
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '刷新失败',
+          title: error && error.message ? error.message : '刷新失败',
           icon: 'none'
         });
       });
@@ -117,34 +117,17 @@ Page({
     });
 
     auth
-      .getCurrentUser()
+      .getMerchantUser()
       .then(function (user) {
-        const role = Number(user.role);
-
-        if (
-          role !== 1 &&
-          role !== 2
-        ) {
-          return Promise.reject({
-            message: '当前账号没有商家权限'
-          });
-        }
-
         return orderApi.getManageOrders();
       })
       .then(function (orders) {
         that.handleOrdersLoaded(orders);
       })
       .catch(function (error) {
-        console.error(
-          '[商家订单加载失败]',
-          error
-        );
+        logger.error('[商家订单加载失败]', error);
 
-        const message =
-          error && error.message
-            ? error.message
-            : '商家订单加载失败';
+        const message = error && error.message ? error.message : '商家订单加载失败';
 
         that.setData({
           loading: false,
@@ -165,15 +148,11 @@ Page({
    * 统一处理后端返回的订单
    */
   handleOrdersLoaded: function (orders) {
-    const sourceOrders = Array.isArray(orders)
-      ? orders
-      : [];
+    const sourceOrders = Array.isArray(orders) ? orders : [];
 
-    const normalizedOrders = sourceOrders.map(
-      function (order) {
-        return normalizeOrder(order);
-      }
-    );
+    const normalizedOrders = sourceOrders.map(function (order) {
+      return normalizeOrder(order);
+    });
 
     this.setData({
       loading: false,
@@ -181,52 +160,36 @@ Page({
       allOrders: normalizedOrders
     });
 
-    this.applyFilter(
-      this.data.activeFilter,
-      normalizedOrders
-    );
+    this.applyFilter(this.data.activeFilter, normalizedOrders);
 
-    console.log(
-      '[商家订单加载成功]',
-      normalizedOrders
-    );
+    logger.log('[商家订单加载成功]', normalizedOrders);
   },
 
   /**
    * 切换筛选状态
    */
   selectFilter: function (event) {
-    const value = String(
-      event.currentTarget.dataset.value
-    );
+    const value = String(event.currentTarget.dataset.value);
 
     this.setData({
       activeFilter: value
     });
 
-    this.applyFilter(
-      value,
-      this.data.allOrders
-    );
+    this.applyFilter(value, this.data.allOrders);
   },
 
   /**
    * 应用筛选
    */
-  applyFilter: function (
-    filterValue,
-    orders
-  ) {
+  applyFilter: function (filterValue, orders) {
     let visibleOrders = orders;
 
     if (filterValue !== 'all') {
       const status = Number(filterValue);
 
-      visibleOrders = orders.filter(
-        function (order) {
-          return Number(order.status) === status;
-        }
-      );
+      visibleOrders = orders.filter(function (order) {
+        return Number(order.status) === status;
+      });
     }
 
     this.setData({
@@ -238,9 +201,7 @@ Page({
    * 点击接单
    */
   handleAccept: function (event) {
-    const orderId = Number(
-      event.currentTarget.dataset.id
-    );
+    const orderId = Number(event.currentTarget.dataset.id);
 
     if (isNaN(orderId)) {
       wx.showToast({
@@ -285,10 +246,7 @@ Page({
     orderApi
       .acceptOrder(orderId)
       .then(function (order) {
-        console.log(
-          '[商家接单成功]',
-          order
-        );
+        logger.log('[商家接单成功]', order);
 
         that.setData({
           operatingId: null,
@@ -303,10 +261,7 @@ Page({
         that.checkMerchantAndLoad();
       })
       .catch(function (error) {
-        console.error(
-          '[商家接单失败]',
-          error
-        );
+        logger.error('[商家接单失败]', error);
 
         that.setData({
           operatingId: null,
@@ -314,10 +269,7 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '接单失败',
+          title: error && error.message ? error.message : '接单失败',
           icon: 'none',
           duration: 3000
         });
@@ -328,9 +280,7 @@ Page({
    * 点击完成订单
    */
   handleFinish: function (event) {
-    const orderId = Number(
-      event.currentTarget.dataset.id
-    );
+    const orderId = Number(event.currentTarget.dataset.id);
 
     if (isNaN(orderId)) {
       wx.showToast({
@@ -375,10 +325,7 @@ Page({
     orderApi
       .finishOrder(orderId)
       .then(function (order) {
-        console.log(
-          '[订单完成成功]',
-          order
-        );
+        logger.log('[订单完成成功]', order);
 
         that.setData({
           operatingId: null,
@@ -393,10 +340,7 @@ Page({
         that.checkMerchantAndLoad();
       })
       .catch(function (error) {
-        console.error(
-          '[订单完成失败]',
-          error
-        );
+        logger.error('[订单完成失败]', error);
 
         that.setData({
           operatingId: null,
@@ -404,10 +348,7 @@ Page({
         });
 
         wx.showToast({
-          title:
-            error && error.message
-              ? error.message
-              : '完成失败',
+          title: error && error.message ? error.message : '完成失败',
           icon: 'none',
           duration: 3000
         });
@@ -428,29 +369,21 @@ Page({
 function normalizeOrder(order) {
   const status = Number(order.status);
 
-  const sourceItems = Array.isArray(order.items)
-    ? order.items
-    : [];
+  const sourceItems = Array.isArray(order.items) ? order.items : [];
 
-  const items = sourceItems.map(
-    function (item) {
-      const price = Number(item.price) || 0;
-      const quantity = Number(item.quantity) || 0;
+  const items = sourceItems.map(function (item) {
+    const price = Number(item.price) || 0;
+    const quantity = Number(item.quantity) || 0;
 
-      return Object.assign({}, item, {
-        subtotalText: (
-          price * quantity
-        ).toFixed(2)
-      });
-    }
-  );
+    return Object.assign({}, item, {
+      subtotalText: (price * quantity).toFixed(2)
+    });
+  });
 
   return Object.assign({}, order, {
     status: status,
 
-    totalPriceText: (
-      Number(order.totalPrice) || 0
-    ).toFixed(2),
+    totalPriceText: (Number(order.totalPrice) || 0).toFixed(2),
 
     items: items,
 

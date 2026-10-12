@@ -1,3 +1,6 @@
+/** 图片处理：拼接后端地址，为真机缓存下载得到的临时图片。 */
+const logger = require('./logger');
+
 const config = require('../config');
 
 const displayImageCache = {};
@@ -8,9 +11,7 @@ const displayImageCache = {};
  * 完整的HTTP(S)地址保持不变，便于以后迁移到OSS/COS。
  */
 function buildImageUrl(imageUrl) {
-  const value = String(
-    imageUrl || ''
-  ).trim();
+  const value = String(imageUrl || '').trim();
 
   if (!value) {
     return '';
@@ -20,10 +21,7 @@ function buildImageUrl(imageUrl) {
     return value;
   }
 
-  return config.BASE_URL +
-    (value.indexOf('/') === 0
-      ? value
-      : '/' + value);
+  return config.BASE_URL + (value.indexOf('/') === 0 ? value : '/' + value);
 }
 
 /**
@@ -32,21 +30,14 @@ function buildImageUrl(imageUrl) {
  */
 function prepareImageUrl(imageUrl) {
   const remoteUrl = buildImageUrl(imageUrl);
-  const platform =
-    wx.getSystemInfoSync().platform;
+  const platform = wx.getSystemInfoSync().platform;
 
-  if (
-    !remoteUrl ||
-    platform === 'devtools' ||
-    !/^https?:\/\//i.test(remoteUrl)
-  ) {
+  if (!remoteUrl || platform === 'devtools' || !/^https?:\/\//i.test(remoteUrl)) {
     return Promise.resolve(remoteUrl);
   }
 
   if (displayImageCache[remoteUrl]) {
-    return Promise.resolve(
-      displayImageCache[remoteUrl]
-    );
+    return Promise.resolve(displayImageCache[remoteUrl]);
   }
 
   return new Promise(function (resolve) {
@@ -54,17 +45,13 @@ function prepareImageUrl(imageUrl) {
       url: remoteUrl,
 
       success: function (response) {
-        if (
-          response.statusCode === 200 &&
-          response.tempFilePath
-        ) {
-          displayImageCache[remoteUrl] =
-            response.tempFilePath;
+        if (response.statusCode === 200 && response.tempFilePath) {
+          displayImageCache[remoteUrl] = response.tempFilePath;
           resolve(response.tempFilePath);
           return;
         }
 
-        console.error('[菜品图片下载失败]', {
+        logger.error('[菜品图片下载失败]', {
           imageUrl: remoteUrl,
           statusCode: response.statusCode,
           response: response
@@ -73,7 +60,7 @@ function prepareImageUrl(imageUrl) {
       },
 
       fail: function (error) {
-        console.error('[菜品图片下载失败]', {
+        logger.error('[菜品图片下载失败]', {
           imageUrl: remoteUrl,
           error: error
         });
