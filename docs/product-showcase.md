@@ -73,6 +73,14 @@
 |---|---|
 | <img src="images/showcase/merchant-dishes-portrait.png" alt="菜品管理竖屏" width="360"> | <img src="images/showcase/merchant-dishes-landscape.png" alt="菜品管理横屏" width="600"> |
 
+### 菜品图片识别录入（OCR）
+
+新增或编辑菜品时，商家可选择菜品资料图片，点选识别出的文字，再指定填入菜名、简介或详细描述。识别图片仅用于录入，不会保存到菜品相册；大图选字支持缩放，已选文字可再次点击取消，便于处理文字密集或重叠的图片。
+
+| 竖屏 | 横屏 |
+|---|---|
+| <img src="images/showcase/merchant-dish-ocr-portrait.png" alt="新增菜品 OCR 录入竖屏" width="360"> | <img src="images/showcase/merchant-dish-ocr-landscape.png" alt="新增菜品 OCR 录入横屏" width="600"> |
+
 ### 堂食数据看板
 
 看板按门店堂食口径区分已收款、当前未结账、已上菜份数和已结清用餐，并展示已结清菜品与分类汇总。
