@@ -1,0 +1,13 @@
+<view class="admin-page staff-page staff-admin-home {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+  <view class="notice" wx:if="{{error}}">{{error}}</view>
+  <view wx:elif="{{!ready}}" class="notice">正在验证管理员身份……</view>
+  <block wx:else>
+    <view class="card platform-hero"><view class="platform-eyebrow">多餐厅 · 统一管理</view><view class="title">平台管理工作台</view><view class="muted">统一管理餐厅、经营模式与账号权限，不参与商家经营。</view><view class="platform-account">{{user.nickname}} · 管理员 #{{user.id}}</view></view>
+    <view class="result-grid">
+    <view class="card link" bindtap="goRestaurants"><view class="title">餐厅与经营模式 ›</view><view class="muted">创建餐厅、设置经营模式与启停状态</view></view>
+    <view class="card link" bindtap="goUsers"><view class="title">用户与权限 ›</view><view class="muted">授权商家和管理员；不能修改自己的角色</view></view>
+    <view class="card link" bindtap="goLogs"><view class="title">管理操作审计日志 ›</view><view class="muted">按操作人、操作类型、日期查询变更记录</view></view>
+    </view>
+    <view class="notice">权限修改会记录审计日志。请只向可信账号授权管理员。</view>
+  </block>
+</view>

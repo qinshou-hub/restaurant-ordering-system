@@ -1,0 +1,3 @@
+@import "../../styles/admin.wxss";
+
+@import "../../styles/staff-responsive.wxss";

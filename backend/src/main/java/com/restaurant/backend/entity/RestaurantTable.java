@@ -11,9 +11,13 @@ import lombok.Setter;
 @Table(
     name = "restaurant_table",
     uniqueConstraints = {
-      @UniqueConstraint(name = "uk_restaurant_table_code", columnNames = "table_code")
+      @UniqueConstraint(
+          name = "uk_restaurant_table_code",
+          columnNames = {"restaurant_id", "table_code"})
     })
-public class RestaurantTable {
+public class RestaurantTable extends com.restaurant.backend.restaurant.RestaurantOwned {
+  @Column(name = "active_dining_bill_id")
+  private Long activeDiningBillId;
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

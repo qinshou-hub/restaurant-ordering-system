@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "菜品管理",
   "enablePullDownRefresh": true,
-  "backgroundTextStyle": "dark"
+  "backgroundTextStyle": "dark",
+  "pageOrientation": "auto"
 }

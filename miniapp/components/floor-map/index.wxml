@@ -1,0 +1,9 @@
+<scroll-view class="map-viewport" scroll-x="{{!dragging}}" scroll-y="{{!dragging}}" enhanced>
+  <view class="map-surface {{editing ? 'editing' : ''}}" style="width:{{width}}px;height:{{height}}px;">
+    <view wx:for="{{items}}" wx:key="id" class="map-item {{item.kind}} {{item.shape}} {{item.tone}} {{selected === item.id ? 'selected' : ''}}" style="left:{{item.x / 10}}%;top:{{item.y / 7}}%;width:{{item.width / 10}}%;height:{{item.height / 7}}%;" data-id="{{item.id}}" bindtap="select">
+      <view class="item-mark" wx:if="{{item.kind === 'STAIRS' || item.kind === 'ENTRY'}}" style="transform:rotate({{item.rotation}}deg)">{{item.kind === 'STAIRS' ? '≋ ↑' : '↪'}}</view>
+      <view class="item-label">{{item.label}}</view><view class="item-state" wx:if="{{item.state}}">{{item.state}}</view>
+      <view class="drag-grip" wx:if="{{editing && selected === item.id}}" data-id="{{item.id}}" catchtouchstart="start" catchtouchmove="move" catchtouchend="end" catchtouchcancel="cancel" catchtap="stop">✥</view>
+    </view>
+  </view>
+</scroll-view>

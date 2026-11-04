@@ -1,0 +1,65 @@
+<view class="report-page staff-page staff-merchant-order-report {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+  <view wx:if="{{!ready}}" class="notice">{{error || '正在验证商家身份……'}}</view>
+  <block wx:else>
+    <view class="page-heading"><view class="page-title">订单查询与导出</view><view class="page-subtitle">组合筛选订单，查询明细与导出对账</view></view>
+    <view class="card query-card">
+      <view class="query-heading" bindtap="toggleFilters"><view class="section-title">筛选条件</view><view class="collapse-link">{{filtersExpanded ? '收起条件 ∧' : '展开条件 ∨'}}</view></view>
+      <view wx:if="{{filtersExpanded}}">
+        <view class="query-hint">按北京时间查询，日期包含首尾当天；所有条件同时满足。</view>
+        <view class="filter-grid">
+          <view><view class="field-label">开始日期</view><picker mode="date" value="{{from}}" data-field="from" bindchange="onField" disabled="{{exporting}}"><view class="field field-picker {{!from ? 'field-default' : ''}}"><text>{{from || '不限日期'}}</text><text class="field-arrow">⌄</text></view></picker></view>
+          <view><view class="field-label">结束日期</view><picker mode="date" value="{{to}}" data-field="to" bindchange="onField" disabled="{{exporting}}"><view class="field field-picker {{!to ? 'field-default' : ''}}"><text>{{to || '不限日期'}}</text><text class="field-arrow">⌄</text></view></picker></view>
+          <view><view class="field-label">订单状态</view><picker range="{{statusNames}}" value="{{statusIndex}}" bindchange="onStatus" disabled="{{exporting}}"><view class="field field-picker {{statusIndex === 0 ? 'field-default' : ''}}"><text>{{statusNames[statusIndex]}}</text><text class="field-arrow">⌄</text></view></picker></view>
+          <view><view class="field-label">用餐方式</view><picker range="{{typeNames}}" value="{{typeIndex}}" bindchange="onType" disabled="{{exporting}}"><view class="field field-picker {{typeIndex === 0 ? 'field-default' : ''}}"><text>{{typeNames[typeIndex]}}</text><text class="field-arrow">⌄</text></view></picker></view>
+          <view><view class="field-label">订单编号</view><input class="field" type="number" maxlength="16" value="{{orderId}}" data-field="orderId" bindinput="onField" placeholder="输入订单ID，精确查询" placeholder-class="field-default" disabled="{{exporting}}" /></view>
+          <view><view class="field-label">桌号 / 取餐号</view><input class="field" maxlength="30" value="{{code}}" data-field="code" bindinput="onField" placeholder="如 A01、T055" placeholder-class="field-default" disabled="{{exporting}}" /></view>
+        </view>
+        <view class="query-actions"><button class="reset-button" size="mini" bindtap="reset" disabled="{{loading || exporting}}">重置</button><button class="primary" size="mini" bindtap="search" loading="{{loading}}" disabled="{{loading || exporting}}">查询订单</button></view>
+      </view>
+    </view>
+
+    <view class="export-panel">
+      <view class="export-main"><view class="export-copy"><view class="section-title">导出 Excel</view><view class="query-hint">导出全部匹配订单及商品明细</view></view><button class="export" size="mini" bindtap="exportOrders" loading="{{exporting}}" disabled="{{!canExport || loading || exporting}}">{{exporting ? '生成中…' : (canExport ? '导出 ' + total + ' 笔订单' : '导出 Excel')}}</button></view>
+      <view class="export-note-toggle" bindtap="toggleExportNotes">导出范围与说明 {{exportNotesExpanded ? '∧' : '∨'}}</view>
+      <view class="export-notes" wx:if="{{exportNotesExpanded}}">最多1000笔订单 / 10000行商品明细。金额不等于实际到账金额，请注意筛选状态。文件不包含顾客身份和订单备注。修改条件后需重新查询再导出。</view>
+    </view>
+    <view wx:if="{{error}}" class="notice error">{{error}}</view>
+    <view wx:if="{{notice}}" class="notice info-notice">{{notice}}</view>
+    <view class="file-card" wx:if="{{hasFile}}"><view class="file-badge">XLSX</view><view class="file-content"><view class="section-title">文件已生成</view><view class="file-name">{{fileName}}</view></view><view class="file-buttons"><button size="mini" bindtap="openFile">打开</button><button size="mini" bindtap="shareFile">发送</button></view></view>
+
+    <view class="results-heading"><view class="section-title">查询结果 <text class="total-badge" wx:if="{{searched}}">{{total}} 笔</text></view><text class="page-hint" wx:if="{{searched && totalPages > 0}}">第 {{page + 1}} / {{totalPages}} 页</text></view>
+    <view class="criteria" wx:if="{{searched}}">{{criteriaText}}</view>
+    <view wx:if="{{loading}}" class="empty-state">正在查询匹配订单…</view>
+    <block wx:else>
+      <view class="result-grid">
+        <view class="card result-card report-preview" wx:for="{{items}}" wx:key="id">
+          <view class="result-top"><view class="preview-code">{{item.code || ('订单' + item.id)}}</view><view class="status status-{{item.status}}">{{item.statusName}}</view></view>
+          <view class="preview-meta">{{item.orderTypeName || '未知类型'}} · {{item.shortTime}}</view>
+          <view class="preview-dishes">
+            <view class="preview-dish" wx:for="{{item.compactItems}}" wx:for-item="dish" wx:key="id"><view class="preview-dish-left"><view class="preview-dish-name">{{dish.dishName || '菜品'}}</view><view class="preview-quantity">× {{dish.quantity}}</view></view><view class="preview-price">¥{{dish.subtotalText}}</view></view>
+            <view class="preview-empty" wx:if="{{!item.items.length}}">历史商品明细缺失</view>
+          </view>
+          <view class="preview-summary">{{item.itemCount}}种菜品 · {{item.totalQuantity}}份</view>
+          <view class="preview-more" data-id="{{item.id}}" bindtap="viewFullOrder">{{item.itemCount > 2 ? '另有' + (item.itemCount - 2) + '种，点击查看' : ' '}}</view>
+          <view class="amount"><text>合计</text><text class="amount-value">¥{{item.amountText}}</text></view>
+          <view class="detail-link" data-id="{{item.id}}" bindtap="viewFullOrder"><text>查看完整订单</text><text>⤢</text></view>
+        </view>
+      </view>
+      <view class="empty-state" wx:if="{{searched && !items.length && !error}}">没有符合条件的订单，可调整筛选条件后重新查询。</view>
+      <view class="pager" wx:if="{{totalPages > 0 && searched}}"><button bindtap="previous" disabled="{{page === 0 || exporting}}">上一页</button><text>{{page + 1}} / {{totalPages}}</text><button bindtap="next" disabled="{{page + 1 >= totalPages || exporting}}">下一页</button></view>
+    </block>
+  </block>
+  <!-- 只读订单详情；暗部与收起按钮返回预览。 -->
+  <view class="report-detail-mask" wx:if="{{detailOrder}}" catchtap="closeFullOrder" catchtouchmove="stopDetailPropagation">
+    <view class="report-detail-card" catchtap="stopDetailPropagation">
+      <view class="report-detail-toolbar"><text>完整订单详情</text><view class="report-shrink" bindtap="closeFullOrder" aria-label="收起完整订单"><text>收起</text><view class="report-shrink-chevron"></view></view></view>
+      <view class="result-top"><view><view class="preview-code">{{detailOrder.code || ('订单' + detailOrder.id)}}</view><view class="order-time">订单ID：{{detailOrder.id}}</view></view><view class="status status-{{detailOrder.status}}">{{detailOrder.statusName}}</view></view>
+      <view class="report-detail-meta"><text>{{detailOrder.orderTypeName || '未知类型'}}</text><text>{{detailOrder.timeText}}</text></view>
+      <scroll-view class="report-detail-dishes" scroll-y>
+        <view class="report-detail-dish" wx:for="{{detailOrder.items}}" wx:for-item="dish" wx:key="id"><view class="preview-dish"><view class="preview-dish-left"><view class="full-dish-name">{{dish.dishName || '菜品'}}</view><view class="preview-quantity">× {{dish.quantity}}</view></view><view class="preview-price">¥{{dish.subtotalText}}</view></view><view class="dish-unit-price">单价 ¥{{dish.priceText}}</view><view class="dish-selections" wx:if="{{dish.selections}}">{{dish.selections}}</view></view>
+        <view class="preview-empty" wx:if="{{!detailOrder.items.length}}">历史商品明细缺失</view>
+      </scroll-view>
+      <view class="amount"><text>订单金额</text><text class="amount-value">¥{{detailOrder.amountText}}</text></view>
+    </view>
+  </view>
+</view>

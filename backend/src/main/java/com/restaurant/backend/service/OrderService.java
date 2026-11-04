@@ -39,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class OrderService {
+  @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager entityManager;
 
   private static final int MAX_ORDER_ITEMS = 100;
   private static final int MAX_ITEM_QUANTITY = 99;
@@ -92,6 +93,14 @@ public class OrderService {
   // 创建订单
   @Transactional
   public OrderVO createOrder(OrderDTO dto, Long userId) {
+    // 与管理员切换模式/停用使用同一行锁，防止检查未完成订单后又插入新订单。
+    var restaurant =
+        entityManager.find(
+            com.restaurant.backend.entity.Restaurant.class,
+            com.restaurant.backend.restaurant.RestaurantContext.requireId(),
+            jakarta.persistence.LockModeType.PESSIMISTIC_READ);
+    if (restaurant == null || !Integer.valueOf(1).equals(restaurant.getStatus()))
+      throw new BusinessException("餐厅不存在或已停用");
 
     String clientRequestId = validateClientRequestId(dto);
 
@@ -115,6 +124,9 @@ public class OrderService {
     // 已成功的请求原样返回；只有新订单才校验当前菜单与餐厅设置。
     validateOrderType(dto);
     validateRestaurantMode(dto);
+    if (Integer.valueOf(0).equals(restaurantConfigService.getOrderMode())
+        && dto.getOrderType() == OrderType.TABLE)
+      throw new BusinessException("请加入当次用餐账单后提交菜品，旧下单入口不再创建新桌号订单");
     if (dto.getRemark() != null && dto.getRemark().length() > 200) {
       throw new BusinessException("订单备注不能超过200个字符");
     }
@@ -170,6 +182,33 @@ public class OrderService {
 
     order.setRemark(dto.getRemark());
 
+    priceItems(dto, order);
+
+    Orders save = ordersRepository.saveAndFlush(order);
+    // 主键唯一；不同顾客同时下单时也不会生成相同取餐号，号码允许有间隔。
+    if (dto.getOrderType() == OrderType.PICKUP) {
+      String code = String.format(Locale.ROOT, "T%03d", save.getId());
+      // 兼容曾人工修改或使用旧算法生成的历史编号，不覆盖历史订单。
+      if (ordersRepository.existsByOrderCode(code)) code += "-" + save.getId();
+      if (ordersRepository.existsByOrderCode(code)) {
+        throw new BusinessException("历史取餐号冲突，请联系管理员核对");
+      }
+      save.setOrderCode(code);
+    }
+
+    return convertVO(save);
+  }
+
+  /** 堂食与取餐共享当前菜单、套餐校验和金额快照，不在此方法持久化旧订单。 */
+  @Transactional
+  public Orders priceDiningItems(OrderDTO dto) {
+    if (dto == null) throw new BusinessException("菜品参数不能为空");
+    Orders draft = new Orders();
+    priceItems(dto, draft);
+    return draft;
+  }
+
+  private void priceItems(OrderDTO dto, Orders order) {
     List<OrderItemDTO> requestedItems = validateOrderItems(dto);
 
     List<Long> requestedDishIds =
@@ -213,6 +252,8 @@ public class OrderService {
       // 保存订单快照
 
       item.setDishName(dish.getName());
+      item.setCategoryIdSnapshot(dish.getCategory().getId());
+      item.setCategoryNameSnapshot(dish.getCategory().getName());
 
       BigDecimal unitPrice = Money.positivePrice(dish.getPrice());
 
@@ -243,20 +284,6 @@ public class OrderService {
     order.setTotalPrice(total.doubleValue());
 
     order.setItems(items);
-
-    Orders save = ordersRepository.saveAndFlush(order);
-    // 主键唯一；不同顾客同时下单时也不会生成相同取餐号，号码允许有间隔。
-    if (dto.getOrderType() == OrderType.PICKUP) {
-      String code = String.format(Locale.ROOT, "T%03d", save.getId());
-      // 兼容曾人工修改或使用旧算法生成的历史编号，不覆盖历史订单。
-      if (ordersRepository.existsByOrderCode(code)) code += "-" + save.getId();
-      if (ordersRepository.existsByOrderCode(code)) {
-        throw new BusinessException("历史取餐号冲突，请联系管理员核对");
-      }
-      save.setOrderCode(code);
-    }
-
-    return convertVO(save);
   }
 
   /**

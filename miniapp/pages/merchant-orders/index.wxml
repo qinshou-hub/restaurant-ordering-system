@@ -1,11 +1,13 @@
 <!-- 商家订单：页面结构与事件绑定，行为实现见同目录 JS。 -->
-<view class="page">
+<view class="page staff-page staff-merchant-orders {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
 
 <!-- 状态筛选 -->
 <scroll-view
   class="filter-scroll"
   scroll-x
   enhanced
+  scroll-into-view="{{filterScrollTarget}}"
+  scroll-with-animation
   show-scrollbar="{{false}}"
 >
   <view class="filter-list">
@@ -13,15 +15,19 @@
     <view
       wx:for="{{filters}}"
       wx:key="value"
+      id="order-filter-{{item.value}}"
       class="filter-item {{activeFilter === item.value ? 'filter-active' : ''}}"
       data-value="{{item.value}}"
       bindtap="selectFilter"
     >
-      {{item.name}}
+      <text>{{item.name}}</text>
+      <view class="filter-dot" wx:if="{{item.value === '1' && item.count > 0}}"></view>
+      <text class="filter-count">{{item.count || 0}}</text>
     </view>
 
   </view>
 </scroll-view>
+<view class="filter-caption" wx:if="{{!loading && !errorMessage}}">{{activeFilterName}} · 共{{visibleOrders.length}}笔订单</view>
 
 <!-- 加载中 -->
 <view
@@ -63,7 +69,7 @@
 >
 
   <view
-    class="order-card"
+    class="order-card preview-card"
     wx:for="{{visibleOrders}}"
     wx:key="id"
   >
@@ -75,9 +81,6 @@
           {{item.orderCode || ('订单' + item.id)}}
         </view>
 
-        <view class="order-id">
-          订单ID：{{item.id}}
-        </view>
       </view>
 
       <view class="status status-{{item.status}}">
@@ -86,44 +89,30 @@
 
     </view>
 
-    <view class="order-meta">
-
-      <text>
-        {{item.orderTypeName || '未知类型'}}
-      </text>
-
-      <text>
-        {{item.createTime || ''}}
-      </text>
-
-    </view>
+    <view class="preview-meta">{{item.orderTypeName || '未知类型'}} · {{item.shortTime}}</view>
 
     <view class="dish-list">
 
       <view
         class="dish-row"
-        wx:for="{{item.items}}"
+        wx:for="{{item.compactItems}}"
         wx:for-item="dish"
         wx:key="id"
       >
 
         <view class="dish-left">
-          <text class="dish-name">
+          <view class="dish-name">
             {{dish.dishName || '菜品'}}
-          </text>
+          </view>
 
-          <text class="dish-quantity">
+          <view class="dish-quantity">
             × {{dish.quantity}}
-          </text>
+          </view>
         </view>
 
-        <view class="package-selection" wx:if="{{dish.dishType === 'PACKAGE'}}">
-          <view wx:for="{{dish.packageSelections}}" wx:key="selectedDishId" wx:for-item="selection">{{selection.groupName}}: {{selection.selectedDishName}}{{selection.quantity > 1 ? ' x' + selection.quantity : ''}}</view>
-        </view>
-
-        <text class="dish-price">
+        <view class="dish-price">
           ¥{{dish.subtotalText}}
-        </text>
+        </view>
 
       </view>
 
@@ -136,24 +125,26 @@
 
     </view>
 
-    <view
-      class="remark"
-      wx:if="{{item.remark}}"
-    >
-      备注：{{item.remark}}
+    <view class="preview-summary">
+      <text>{{item.itemCount}}种菜品 · {{item.totalQuantity}}份</text>
+      <text class="remark-badge" wx:if="{{item.remark}}">有备注</text>
     </view>
+    <view class="preview-more" data-id="{{item.id}}" bindtap="viewFullOrder">{{item.itemCount > 2 ? '另有' + (item.itemCount - 2) + '种，点击查看' : ' '}}</view>
 
     <view class="order-total">
-      <text>订单金额</text>
+      <view class="total-label">合计</view>
 
-      <text class="total-price">
+      <view class="total-price">
         ¥{{item.totalPriceText}}
-      </text>
+      </view>
     </view>
+
+    <view class="preview-footer">
+    <view class="view-full" data-id="{{item.id}}" bindtap="viewFullOrder">查看完整订单 <text>⤢</text></view>
+
 
     <view
       class="action-bar"
-      wx:if="{{item.canAccept || item.canFinish}}"
     >
 
       <button
@@ -182,10 +173,49 @@
         完成订单
       </button>
 
+      <button class="action-button inactive-button" size="mini" wx:if="{{!item.canAccept && !item.canFinish}}" disabled="{{true}}">
+        {{item.statusName || '已处理'}}
+      </button>
+
+    </view>
     </view>
 
   </view>
 
+</view>
+
+<!-- 完整订单放大层：暗部或右上角缩小按钮均可返回预览。 -->
+<view class="order-detail-mask" wx:if="{{expandedOrder}}" catchtap="closeFullOrder" catchtouchmove="stopPropagation">
+  <view class="order-detail-card" catchtap="stopPropagation">
+    <view class="detail-toolbar">
+      <text>完整订单详情</text>
+      <view class="shrink-button" bindtap="closeFullOrder" aria-label="收起完整订单"><text class="shrink-label">收起</text><view class="shrink-chevron"></view></view>
+    </view>
+    <view class="order-header">
+      <view><view class="order-code">{{expandedOrder.orderCode || ('订单' + expandedOrder.id)}}</view><view class="order-id">订单ID：{{expandedOrder.id}}</view></view>
+      <view class="status status-{{expandedOrder.status}}">{{expandedOrder.statusName || '未知状态'}}</view>
+    </view>
+    <view class="order-meta"><text>{{expandedOrder.orderTypeName || '未知类型'}}</text><text>{{expandedOrder.createTime || ''}}</text></view>
+    <scroll-view class="detail-dishes" scroll-y>
+      <view class="dish-row" wx:for="{{expandedOrder.items}}" wx:key="id" wx:for-item="dish">
+        <view class="detail-dish-content">
+          <view class="dish-left"><view class="dish-name">{{dish.dishName || '菜品'}}</view><view class="dish-quantity">× {{dish.quantity}}</view></view>
+          <view class="dish-price">¥{{dish.subtotalText}}</view>
+        </view>
+        <view class="package-selection" wx:if="{{dish.dishType === 'PACKAGE'}}">
+          <view wx:for="{{dish.packageSelections}}" wx:key="selectedDishId" wx:for-item="selection">{{selection.groupName}}：{{selection.selectedDishName}}{{selection.quantity > 1 ? ' x' + selection.quantity : ''}}</view>
+        </view>
+      </view>
+      <view class="empty-items" wx:if="{{expandedOrder.items.length === 0}}">暂无订单明细</view>
+      <view class="remark" wx:if="{{expandedOrder.remark}}">备注：{{expandedOrder.remark}}</view>
+    </scroll-view>
+    <view class="order-total"><view class="total-label">订单金额</view><view class="total-price">¥{{expandedOrder.totalPriceText}}</view></view>
+    <view class="action-bar">
+      <button class="action-button accept-button" type="primary" size="mini" wx:if="{{expandedOrder.canAccept}}" data-id="{{expandedOrder.id}}" loading="{{operatingId === expandedOrder.id && operatingType === 'accept'}}" disabled="{{operatingId !== null}}" bindtap="handleAccept">接单</button>
+      <button class="action-button finish-button" type="primary" size="mini" wx:if="{{expandedOrder.canFinish}}" data-id="{{expandedOrder.id}}" loading="{{operatingId === expandedOrder.id && operatingType === 'finish'}}" disabled="{{operatingId !== null}}" bindtap="handleFinish">完成订单</button>
+      <button class="action-button inactive-button" size="mini" wx:if="{{!expandedOrder.canAccept && !expandedOrder.canFinish}}" disabled="{{true}}">{{expandedOrder.statusName || '已处理'}}</button>
+    </view>
+  </view>
 </view>
 
 </view>

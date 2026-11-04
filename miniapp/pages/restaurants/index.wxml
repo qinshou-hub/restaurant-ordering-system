@@ -1,0 +1,8 @@
+<view class="page">
+  <view class="heading">今天在哪家餐厅用餐？</view><view class="hint">各餐厅菜单、购物车及订单独立；切换餐厅会清空当前购物车。</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="ui-empty" wx:if="{{loading}}">正在加载餐厅…</view>
+  <view class="store" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="select"><view class="store-icon">餐</view><view class="store-copy"><view>{{item.name}}</view><view class="store-hint">查看菜单，开始本次点餐</view></view><text>进入 ›</text></view>
+  <view class="ui-empty" wx:if="{{!loading && !items.length && !error}}"><view class="ui-empty-symbol">餐</view><view class="ui-empty-title">暂无可选餐厅</view><view>请稍后再来，或联系店员确认。</view></view>
+  <button bindtap="load" wx:if="{{error}}">重试</button>
+</view>

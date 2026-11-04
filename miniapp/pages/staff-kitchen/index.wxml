@@ -1,0 +1,11 @@
+<view class="role-page {{staffWide ? 'wide' : ''}}"><view class="role-hero"><view class="role-title">后厨制作看板</view><view>仅显示已核对送厨的菜品；不显示顾客与收款信息</view></view>
+  <view class="role-tabs"><button class="{{tab === 'MAKING' ? 'active' : ''}}" data-tab="MAKING" bindtap="tab">制作中</button><button class="{{tab === 'READY' ? 'active' : ''}}" data-tab="READY" bindtap="tab">待上菜</button><button class="{{tab === 'HISTORY' ? 'active' : ''}}" data-tab="HISTORY" bindtap="tab">制作历史</button><button bindtap="load" disabled="{{busy}}">刷新</button></view>
+  <picker range="{{['当天记录','近七天记录']}}" bindchange="days"><view class="role-field">{{days === 1 ? '当天记录' : '近七天记录'}} ›</view></picker>
+  <view class="role-muted">每10秒刷新；未结束用餐持续显示。单次最多显示200批；退菜提醒会跨栏目显示。</view>
+  <view class="role-error" wx:if="{{error}}">{{error}}</view><view class="role-grid">
+    <view class="role-card role-kitchen-card" wx:for="{{items}}" wx:key="batchId"><view class="role-title">{{item.tableCode}} · 第{{item.number}}批</view><view class="role-state-tag {{item.state}}">{{item.stateName}}</view><view class="role-muted">送厨 {{item.sentAt}} <text wx:if="{{item.state === 'MAKING'}}">· 已等待 {{item.waitingMinutes}} 分钟</text></view>
+      <view class="role-line" wx:for="{{item.lines}}" wx:for-item="line" wx:key="id"><view>{{line.name}} ×{{line.remaining}}</view><view class="role-muted">{{line.options}}</view><view class="role-alert" wx:if="{{line.returned}}">原{{line.quantity}}份 · 已退{{line.returned}}份</view></view>
+      <view wx:if="{{item.remark}}">备注：{{item.remark}}</view><view class="role-alert" wx:if="{{item.returnAlert}}">有退菜变更，请及时通知制作人员处理。</view>
+      <view class="role-buttons"><button class="role-primary" wx:if="{{item.state === 'MAKING'}}" data-id="{{item.batchId}}" data-action="ready" bindtap="act" disabled="{{busy}}">确认已出餐</button><button wx:if="{{item.returnAlert}}" data-id="{{item.batchId}}" data-action="returns-ack" bindtap="act" disabled="{{busy}}">已知悉退菜</button></view>
+    </view>
+  </view><view class="role-muted" wx:if="{{!items.length}}">当前栏目暂无制作任务</view></view>

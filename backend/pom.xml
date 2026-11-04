@@ -33,6 +33,12 @@
         <jjwt.version>0.13.0</jjwt.version>
     </properties>
     <dependencies>
+        <!-- 订单导出为真正的 XLSX；文本单元格不执行商品名称中的公式。 -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.5.1</version>
+        </dependency>
         <!-- 测试使用独立内存数据库，禁止依赖本机业务库。 -->
         <dependency>
             <groupId>com.h2database</groupId>

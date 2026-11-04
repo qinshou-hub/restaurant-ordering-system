@@ -1,0 +1,14 @@
+/* 顾客端统一竖屏视觉，不使用后台宽屏布局或显示单位。 */
+.customer-page { color: #263445; background: #f5f6f8; }
+.customer-heading { margin: 4rpx 0 24rpx; }
+.customer-title { font-size: 36rpx; font-weight: bold; color: #263445; }
+.customer-subtitle { margin-top: 8rpx; font-size: 23rpx; line-height: 1.6; color: #94a3b8; }
+.customer-page .state-box { font-size: 27rpx; color: #8b949e; }
+.customer-page .retry-button, .customer-page .menu-button { margin-top: 24rpx; border-radius: 14rpx; background: #1677ff; color: #fff; font-size: 26rpx; }
+.customer-page .section-title { font-size: 30rpx; color: #334155; }
+.customer-page .section, .customer-page .order-card, .customer-page .description-card { border: 2rpx solid #CBD5E1; border-radius: 20rpx; box-sizing: border-box; }
+.customer-page .plus-button, .customer-page .add-button, .customer-page .package-select-button { background: #1677ff; }
+.customer-page .minus-button, .customer-page .subtract-button { border-color: #dce6f5; color: #1677ff; background: #f1f7ff; }
+.customer-page .quantity-button { border-radius: 14rpx; }
+.customer-page .dish-price, .customer-page .total-price, .customer-page .price { color: #e26454; }
+.customer-page button::after { border: none; }

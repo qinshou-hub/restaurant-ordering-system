@@ -204,3 +204,26 @@
     color: #ffffff;
   }
 .package-selection { margin-top: 8rpx; color: #888; font-size: 23rpx; line-height: 1.5; }
+
+@import "../../styles/customer.wxss";
+.order-card { padding: 26rpx; box-shadow: 0 3px 12px rgba(30,50,75,.03); }
+.order-header { gap: 14rpx; }
+.order-code { flex: 1; min-width: 0; color: #263445; font-size: 31rpx; word-break: break-all; }
+.status { flex-shrink: 0; font-size: 23rpx; }
+.order-meta { margin-top: 12rpx; padding-bottom: 16rpx; color: #94a3b8; font-size: 22rpx; flex-wrap: wrap; gap: 8rpx; }
+.order-progress-note { padding: 14rpx 16rpx; background: #f1f7ff; border-radius: 10rpx; color: #6e8aaf; font-size: 23rpx; line-height: 1.6; margin-top: 16rpx; }
+.dish-row { flex-wrap: wrap; gap: 6rpx 16rpx; padding: 14rpx 0; }
+.dish-left { flex: 1; min-width: 0; order: 0; gap: 12rpx; }
+.dish-name { min-width: 0; max-width: none; white-space: normal; word-break: break-all; font-size: 26rpx; line-height: 1.5; color: #475569; }
+.dish-quantity { margin-left: 0; flex-shrink: 0; color: #94a3b8; font-size: 23rpx; line-height: 1.5; }
+.dish-price { flex-shrink: 0; order: 1; font-size: 26rpx; line-height: 1.5; color: #64748b; }
+.package-selection { order: 2; flex-basis: 100%; font-size: 22rpx; color: #94a3b8; margin: 0; padding-left: 12rpx; border-left: 3rpx solid #dce8f8; }
+.remark { background: #fff9ed; color: #a58c65; font-size: 23rpx; line-height: 1.7; }
+.order-total { justify-content: space-between; align-items: center; padding-top: 18rpx; }
+.total-label { color: #94a3b8; font-size: 24rpx; line-height: 1.4; }
+.total-price { font-size: 33rpx; line-height: 1.4; }
+.action-bar { gap: 14rpx; padding-top: 20rpx; }
+.action-button { margin: 0; border-radius: 14rpx; font-size: 25rpx; }
+.cancel-button { background: #f1f5f9; color: #7e8b9c; }
+.pay-button { background: #1677ff; }
+.dining-link {padding:24rpx;margin:12rpx 0;background:#edf5ff;border:2rpx solid #cbd5e1;border-radius:18rpx;color:#1677ff;font-size:27rpx;}

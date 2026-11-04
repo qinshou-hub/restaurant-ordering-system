@@ -9,7 +9,9 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-@Table(name = "users")
+@Table(
+    name = "users",
+    uniqueConstraints = @UniqueConstraint(name = "uk_users_openid", columnNames = "openid"))
 public class User {
 
   @Id
@@ -17,7 +19,7 @@ public class User {
   private Long id;
 
   // 微信用户唯一标识
-  @Column(unique = true, nullable = false)
+  @Column(nullable = false)
   private String openid;
 
   // 昵称
@@ -47,4 +49,19 @@ public class User {
   // 1 商家
   // 2 管理员
   private Integer role;
+
+  /** 商家只能绑定一家餐厅；顾客和平台管理员不绑定。 */
+  @Column(name = "restaurant_id")
+  private Long restaurantId;
+
+  @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+  @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.VARCHAR)
+  @Column(name = "staff_role", length = 20)
+  private com.restaurant.backend.staff.StaffPermissions.Role staffRole;
+
+  @Column(name = "staff_enabled")
+  private Boolean staffEnabled = true;
+
+  @Column(name = "staff_manage_delegated")
+  private Boolean staffManageDelegated = false;
 }

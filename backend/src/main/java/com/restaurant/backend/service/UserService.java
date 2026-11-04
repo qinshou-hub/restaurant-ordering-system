@@ -7,6 +7,8 @@ import com.restaurant.backend.dto.UserVO;
 import com.restaurant.backend.dto.WxLoginDTO;
 import com.restaurant.backend.entity.User;
 import com.restaurant.backend.exception.BusinessException;
+import com.restaurant.backend.repository.RestaurantConfigRepository;
+import com.restaurant.backend.repository.RestaurantRepository;
 import com.restaurant.backend.repository.UserRepository;
 import com.restaurant.backend.util.JwtUtil;
 import java.util.List;
@@ -20,13 +22,21 @@ public class UserService {
   private final JwtUtil jwtUtil;
 
   private final WechatAuthService wechatAuthService;
+  private final RestaurantRepository restaurantRepository;
+  private final RestaurantConfigRepository restaurantConfigRepository;
 
   public UserService(
-      UserRepository userRepository, JwtUtil jwtUtil, WechatAuthService wechatAuthService) {
+      UserRepository userRepository,
+      JwtUtil jwtUtil,
+      WechatAuthService wechatAuthService,
+      RestaurantRepository restaurantRepository,
+      RestaurantConfigRepository restaurantConfigRepository) {
 
     this.userRepository = userRepository;
     this.jwtUtil = jwtUtil;
     this.wechatAuthService = wechatAuthService;
+    this.restaurantRepository = restaurantRepository;
+    this.restaurantConfigRepository = restaurantConfigRepository;
   }
 
   /**
@@ -123,7 +133,15 @@ public class UserService {
        */
       user.setRole(UserRole.CUSTOMER);
 
-      user = userRepository.save(user);
+      try {
+        user = userRepository.saveAndFlush(user);
+      } catch (org.springframework.dao.DataIntegrityViolationException conflict) {
+        // 并发首次登录可能都读到“不存在”。创建在Repository独立事务内回滚后，
+        // 重新读取唯一键胜出账号；不覆盖其角色、绑定或资料，不吞掉其他完整性错误。
+        User existing = userRepository.findByOpenid(normalizedOpenid);
+        if (existing == null) throw conflict;
+        user = existing;
+      }
 
     } else {
 
@@ -221,7 +239,16 @@ public class UserService {
     User user =
         userRepository.findById(targetUserId).orElseThrow(() -> new BusinessException("用户不存在"));
 
+    if (newRole == UserRole.MERCHANT && user.getRestaurantId() == null)
+      throw new BusinessException("请通过餐厅分配功能同时设置商家及所属餐厅");
+    if (user.getStaffRole() == com.restaurant.backend.staff.StaffPermissions.Role.OWNER
+        && newRole != UserRole.MERCHANT) throw new BusinessException("请先办理店长交接，再修改平台身份");
     user.setRole(newRole);
+    if (newRole != UserRole.MERCHANT) {
+      user.setRestaurantId(null);
+      user.setStaffRole(null);
+      user.setStaffManageDelegated(false);
+    }
 
     User savedUser = userRepository.save(user);
 
@@ -242,6 +269,31 @@ public class UserService {
     vo.setAvatar(user.getAvatar());
 
     vo.setRole(user.getRole());
+    vo.setStaffRole(user.getStaffRole() == null ? null : user.getStaffRole().name());
+    vo.setStaffRoleName(com.restaurant.backend.staff.StaffPermissions.name(user.getStaffRole()));
+    vo.setStaffEnabled(!Boolean.FALSE.equals(user.getStaffEnabled()));
+    vo.setStaffManageDelegated(Boolean.TRUE.equals(user.getStaffManageDelegated()));
+    vo.setPermissions(
+        Integer.valueOf(1).equals(user.getRole()) && !Boolean.FALSE.equals(user.getStaffEnabled())
+            ? com.restaurant.backend.staff.StaffPermissions.actions(user.getStaffRole()).stream()
+                .map(Enum::name)
+                .collect(java.util.stream.Collectors.toSet())
+            : java.util.Set.of());
+    vo.setRestaurantId(user.getRestaurantId());
+    if (Integer.valueOf(UserRole.MERCHANT).equals(user.getRole()) && user.getRestaurantId() != null)
+      vo.setRestaurantOrderMode(
+          restaurantConfigRepository
+              .findById(user.getRestaurantId())
+              .map(com.restaurant.backend.entity.RestaurantConfig::getOrderMode)
+              .orElse(null));
+    if (Integer.valueOf(UserRole.MERCHANT).equals(user.getRole())
+        && user.getRestaurantId() != null) {
+      vo.setRestaurantName(
+          restaurantRepository
+              .findById(user.getRestaurantId())
+              .map(com.restaurant.backend.entity.Restaurant::getName)
+              .orElse(null));
+    }
 
     vo.setRoleName(UserRole.getName(user.getRole()));
 

@@ -20,8 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api/ocr")
 public class OcrController {
 
-  private static final Set<String> ALLOWED_AUTHORITIES =
-      Set.of("ROLE_MERCHANT", "ROLE_ADMIN", "MERCHANT", "ADMIN");
+  private static final Set<String> ALLOWED_AUTHORITIES = Set.of("ROLE_MERCHANT", "MERCHANT");
 
   private final OcrRecognitionService recognitionService;
   private final OcrRequestRateLimiter rateLimiter;

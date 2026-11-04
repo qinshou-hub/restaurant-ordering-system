@@ -20,6 +20,7 @@ Page({
   },
 
   onLoad: function (options) {
+    this.restaurantId = require('../../utils/restaurant').id();
     const dishId = Number(options && options.id);
 
     if (isNaN(dishId) || dishId <= 0) {
@@ -39,6 +40,10 @@ Page({
   },
 
   onShow: function () {
+    if(this.restaurantId !== require('../../utils/restaurant').id()){
+      this.setData({dish:null,images:[],quantity:0,loading:false,packageSelectorVisible:false,errorMessage:'餐厅已切换，请返回菜单重新选择菜品'});
+      return;
+    }
     this.syncCartQuantity();
   },
 

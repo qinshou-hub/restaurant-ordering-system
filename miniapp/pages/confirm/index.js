@@ -6,6 +6,7 @@ const orderApi = require('../../utils/order');
 const restaurantConfigApi = require('../../utils/restaurant-config');
 
 const cart = require('../../utils/cart');
+const dining = require('../../utils/dining');
 
 const PENDING_ORDER_REQUEST_KEY = 'pendingOrderRequest';
 
@@ -21,6 +22,7 @@ function createClientRequestId() {
 function checkoutFingerprint(checkoutData) {
   const data = checkoutData || {};
   return JSON.stringify({
+    restaurantId: require('../../utils/restaurant').id(),
     items: data.items || [],
     tableCode: data.tableInfo && data.tableInfo.tableCode ? String(data.tableInfo.tableCode) : ''
   });
@@ -41,6 +43,10 @@ function resolveClientRequestId(checkoutData) {
 }
 
 Page({
+  joinDining: function () {
+    const t=this.data.tableInfo;
+    wx.navigateTo({url:'/pages/dining/index'+(t?'?tableId='+t.id+'&tableCode='+encodeURIComponent(t.tableCode):'')});
+  },
   data: {
     checkoutData: {
       items: [],
@@ -93,7 +99,8 @@ Page({
     const checkoutData = wx.getStorageSync('checkoutData');
 
     const valid =
-      checkoutData && Array.isArray(checkoutData.items) && checkoutData.items.length > 0;
+      checkoutData && checkoutData.restaurantId === require('../../utils/restaurant').id()
+      && checkoutData.restaurantId && Array.isArray(checkoutData.items) && checkoutData.items.length > 0;
 
     if (!valid) {
       wx.showModal({
@@ -136,6 +143,12 @@ Page({
    * 读取最新餐厅配置。
    */
   onShow: function () {
+    const context=dining.context();
+    this.setData({diningReady:!!(context && this.data.tableInfo && context.tableId===this.data.tableInfo.id)});
+    if(this.data.checkoutData.restaurantId !== require('../../utils/restaurant').id()){
+      this.setData({canSubmit:false,configLoading:false,configError:'餐厅已切换，请返回菜单重新确认订单'});
+      return;
+    }
     this.loadRestaurantConfig();
   },
 
@@ -388,6 +401,9 @@ Page({
     }
 
     const checkoutData = that.data.checkoutData;
+    if (checkoutData.restaurantId !== require('../../utils/restaurant').id()) {
+      wx.showToast({title:'餐厅已切换，请返回菜单重新确认',icon:'none'}); return;
+    }
 
     if (!checkoutData || !Array.isArray(checkoutData.items) || checkoutData.items.length <= 0) {
       wx.showToast({
@@ -424,6 +440,11 @@ Page({
     }
 
     const tableInfo = that.data.tableInfo;
+    const isNewDining=orderType===0 && Number(that.data.restaurantConfig.orderMode)===0;
+    const diningContext=dining.context();
+    if(isNewDining && (!diningContext || !tableInfo || diningContext.tableId!==tableInfo.id)){
+      wx.showToast({title:'请先扫描餐桌二维码加入本桌用餐',icon:'none'});return;
+    }
 
     if (orderType === 0 && (!that.data.hasTable || !tableInfo || !tableInfo.tableCode)) {
       wx.showToast({
@@ -487,9 +508,11 @@ Page({
       submitting: true
     });
 
-    orderApi
-      .createOrder(requestData)
+    const submission=isNewDining?dining.submit(diningContext.billId,requestData):orderApi.createOrder(requestData);
+    submission
       .then(function (order) {
+        if(isNewDining && (!dining.context() || dining.context().billId!==diningContext.billId))
+          throw {message:'用餐已切换，请刷新账单核对本次提交结果',statusCode:409};
         that.setData({
           submitting: false
         });
@@ -504,10 +527,10 @@ Page({
 
         const orderId = order && order.id ? order.id : '';
 
-        let successContent = '订单已经提交成功。';
+        let successContent = isNewDining?'本次菜品待确认，请等待服务员现场核对；商家接单后才会制作。':'订单已经提交成功。';
 
         if (orderId) {
-          successContent += '\n订单ID：' + orderId;
+          successContent += (isNewDining?'\n用餐总账单ID：':'\n订单ID：') + orderId;
         }
 
         if (order && Number(order.orderType) === 0) {
@@ -528,6 +551,7 @@ Page({
           showCancel: false,
 
           success: function () {
+            if(isNewDining){wx.navigateTo({url:'/pages/dining/index'});return;}
             wx.switchTab({
               url: '/pages/orders/index'
             });

@@ -1,0 +1,32 @@
+<view class="admin-page staff-page staff-admin-users {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+  <view class="card" wx:if="{{ready}}">
+    <view class="title">用户与权限</view>
+    <input class="field" type="number" maxlength="16" value="{{userId}}" placeholder="用户ID（留空查询全部）" bindinput="onId" />
+    <button class="primary" bindtap="search" disabled="{{loading || saving}}">查询</button>
+    <view class="muted">只能为已登录过本系统的账号授权；新用户默认是普通顾客。</view>
+  </view>
+  <view class="notice" wx:if="{{error}}">{{error}}</view>
+  <view class="notice" wx:if="{{loading || saving}}">{{saving ? '正在修改权限……' : '正在查询……'}}</view>
+  <block wx:if="{{ready && !loading}}">
+    <view class="result-grid">
+    <view class="card" wx:for="{{items}}" wx:key="id">
+      <view class="title">{{item.nickname || '未设置昵称'}} #{{item.id}}</view>
+      <view class="muted">当前角色：{{item.roleName}}</view>
+      <view class="muted" wx:if="{{item.role === 1}}">所属餐厅：{{item.restaurantName || '未分配'}} {{item.restaurantId ? '#' + item.restaurantId : ''}}</view>
+      <button data-id="{{item.id}}" bindtap="openAssignment" disabled="{{saving || item.id === selfId}}">{{item.id === selfId ? '当前账号不可修改' : '分配角色与餐厅'}}</button>
+    </view>
+    </view>
+    <view class="notice" wx:if="{{!items.length && !error}}">没有匹配的用户</view>
+    <view class="pager"><button bindtap="previous" disabled="{{page === 0 || saving}}">上一页</button><text>{{total}}人 · 第{{page + 1}}页</text><button bindtap="next" disabled="{{page + 1 >= totalPages || saving}}">下一页</button></view>
+  </block>
+  <view class="assignment-shade" wx:if="{{assignUser}}">
+    <view class="assignment-editor">
+      <view class="title">账号分配 · #{{assignUser.id}}</view>
+      <view class="muted">角色与餐厅将一并保存。每个商家只能归属一家餐厅。</view>
+      <picker range="{{roleNames}}" value="{{assignRole}}" bindchange="assignmentRole" disabled="{{saving}}"><view class="field">角色：{{roleNames[assignRole]}} ›</view></picker>
+      <picker wx:if="{{assignRole === 1}}" range="{{restaurants}}" range-key="displayName" value="{{assignRestaurant}}" bindchange="assignmentRestaurant" disabled="{{saving}}"><view class="field">餐厅：{{assignRestaurant >= 0 ? restaurants[assignRestaurant].displayName : '请选择所属餐厅'}} ›</view></picker>
+      <view class="notice" wx:if="{{error}}">{{error}}</view>
+      <view class="buttons"><button bindtap="closeAssignment" disabled="{{saving}}">取消</button><button class="primary" bindtap="submitAssignment" disabled="{{saving}}" loading="{{saving}}">确认分配</button></view>
+    </view>
+  </view>
+</view>

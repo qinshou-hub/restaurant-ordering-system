@@ -1,0 +1,27 @@
+<view class="dining-page">
+  <view class="heading">本桌用餐账单</view><view class="muted">多次提交菜品，餐后统一结账；这里不会在线扣款。</view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="muted" wx:if="{{loading}}">正在读取…</view>
+  <view class="card" wx:if="{{!bill}}">
+    <view class="title">加入本次用餐 {{tableCode}}</view>
+    <view class="muted">请店员先开台。点击扫码识别桌号，定位确认到店后自动加入本桌。不持续追踪；未授权或定位失败可请店员代点。</view>
+    <button class="primary scan-entry" bindtap="scanTable" disabled="{{busy || loading}}">▣ 扫码入桌</button>
+    <button wx:if="{{tableId}}" bindtap="join" disabled="{{busy || loading}}" loading="{{busy}}">{{busy ? '正在核验并加入…' : '重试定位并加入本桌'}}</button>
+    <view class="muted" wx:if="{{!tableId}}">尚未识别餐桌，请先扫描本餐厅餐桌二维码。</view>
+  </view>
+  <view class="buttons"><button size="mini" bindtap="privacyPolicy">位置使用与隐私说明</button><button size="mini" bindtap="locationSettings">位置权限设置</button></view>
+  <block wx:if="{{bill}}">
+    <view class="card"><view class="title">{{bill.tableCode}} · 账单 #{{bill.id}}</view><view class="tag">{{bill.stateText}}</view><view class="amount">已接单应付 ¥{{bill.totalText}}</view><view class="muted">待确认 ¥{{bill.pendingText}} · 已确认收款 ¥{{bill.paidText}}</view><button size="mini" bindtap="refresh">刷新账单</button><button size="mini" bindtap="scanTable" disabled="{{busy || loading}}">扫描其他餐桌</button></view>
+    <view class="card" wx:for="{{bill.batches}}" wx:key="id" wx:for-item="batch">
+      <view class="title">第 {{batch.number}} 批 · {{batch.stateText}}</view><view class="muted">{{batch.timeText}} · {{batch.mine ? '本人提交' : '同桌顾客提交'}}</view>
+      <view class="line" wx:for="{{batch.lines}}" wx:key="id"><view class="line-head"><text>{{item.name}}</text><text>×{{item.quantity}} · ¥{{item.subtotalText}}</text></view><view class="muted" wx:if="{{item.returnedQuantity}}">已退 {{item.returnedQuantity}} 份，有效 {{item.remaining}} 份</view><view class="muted" wx:if="{{item.options}}">{{item.options}}</view></view>
+      <view class="muted" wx:if="{{batch.remark}}">本批备注：{{batch.remark}}</view><view class="error" wx:if="{{batch.rejectionReason}}">拒绝原因：{{batch.rejectionReason}}。请返回菜单修改后重新提交。</view><view class="subtotal">{{batch.state === 'PENDING' ? '待确认，暂不计应付' : (batch.state === 'REJECTED' ? '已拒绝，不计应付；原明细金额' : '本批有效金额')}} ¥{{batch.totalText}}</view>
+    </view>
+    <view class="card" wx:if="{{bill.state === 'OPEN' && bill.locationVerificationRequired}}"><view class="muted">到店定位验证已过期或尚未验证，请重新定位后加菜，也可联系店员代点。</view><button class="primary" bindtap="join" disabled="{{busy}}" loading="{{busy}}">重新定位验证</button></view><view class="buttons"><button class="primary" bindtap="menu" wx:if="{{bill.state === 'OPEN'}}">继续加菜</button><button bindtap="checkout" disabled="{{busy}}" wx:if="{{bill.state === 'OPEN'}}">申请整桌结账</button></view>
+    <view class="muted" wx:if="{{bill.state === 'LOCKED'}}">已暂停加菜，请联系店员结账；如需继续加菜，请店员解除结账锁定。</view>
+    <button bindtap="newMeal" wx:if="{{bill.state === 'CLOSED' || bill.state === 'CANCELED'}}">加入本桌新一次用餐</button>
+  </block>
+  <view class="heading">最近的堂食用餐</view>
+  <view class="card history" wx:for="{{history}}" wx:key="id" data-id="{{item.id}}" bindtap="openHistory">{{item.tableCode}} · #{{item.id}} · {{item.stateText}}<view>¥{{item.totalText}} ›</view></view>
+  <view class="ui-empty" wx:if="{{!history.length && !loading}}"><view class="ui-empty-symbol">餐</view><view class="ui-empty-title">暂无堂食用餐记录</view><view>扫码加入餐桌后，可在这里查看每次用餐。</view></view>
+</view>

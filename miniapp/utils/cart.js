@@ -69,13 +69,14 @@ function normalizeItem(item) {
 
 function readState() {
   const stored = wx.getStorageSync(STORAGE_KEY);
-  const source = stored && Array.isArray(stored.items) ? stored.items : [];
+  const matches = stored && stored.restaurantId === require('./restaurant').id();
+  const source = matches && Array.isArray(stored.items) ? stored.items : [];
   return {
     items: source.map(normalizeItem).filter(Boolean),
     lastPackageSelectionByDishId:
-      stored && stored.lastPackageSelectionByDishId ? stored.lastPackageSelectionByDishId : {},
+      matches && stored.lastPackageSelectionByDishId ? stored.lastPackageSelectionByDishId : {},
     lastPackageCartKeyByDishId:
-      stored && stored.lastPackageCartKeyByDishId ? stored.lastPackageCartKeyByDishId : {}
+      matches && stored.lastPackageCartKeyByDishId ? stored.lastPackageCartKeyByDishId : {}
   };
 }
 
@@ -87,6 +88,7 @@ function writeState(items, lastSelections, lastCartKeys) {
     return normalized;
   }
   wx.setStorageSync(STORAGE_KEY, {
+    restaurantId: require('./restaurant').id(),
     items: normalized,
     lastPackageSelectionByDishId: last,
     lastPackageCartKeyByDishId: lastCartKeys || {},
@@ -265,7 +267,49 @@ function clearCart() {
   return getSummary();
 }
 
+/** 一次性合并已确认的再来一单草稿。全部校验通过才写入，取消/失败不污染原购物车。 */
+function addReorder(lines) {
+  if (!Array.isArray(lines) || !lines.length || lines.length > 100)
+    throw new Error('没有可加入的有效菜品');
+  const state = readState();
+  const next = state.items.map((item) => Object.assign({}, item));
+  const lastSelections = Object.assign({}, state.lastPackageSelectionByDishId);
+  const lastKeys = Object.assign({}, state.lastPackageCartKeyByDishId);
+  lines.forEach(function (line) {
+    if (
+      !Number.isInteger(line.quantity) ||
+      line.quantity < 1 ||
+      line.quantity > 99 ||
+      !Number.isFinite(line.price) ||
+      line.price <= 0
+    )
+      throw new Error('菜品金额或数量无效，请重新选购');
+    const item = normalizeItem(line);
+    if (
+      !item ||
+      (item.dishType === 'PACKAGE' &&
+        (!item.packageSelections.length ||
+          item.packageSelections.length !== line.packageSelections.length))
+    )
+      throw new Error('套餐选择不完整，请重新选择');
+    const index = next.findIndex((existing) => existing.cartKey === item.cartKey);
+    if (index >= 0) {
+      item.quantity += next[index].quantity;
+      next[index] = item;
+    } else next.push(item);
+    if (item.quantity > 99 || next.length > 100)
+      throw new Error('合并后菜品超过单项99份或100项，请先调整购物车');
+    if (item.dishType === 'PACKAGE') {
+      lastSelections[String(item.id)] = item.packageSelections;
+      lastKeys[String(item.id)] = item.cartKey;
+    }
+  });
+  writeState(next, lastSelections, lastKeys);
+  return getSummary();
+}
+
 module.exports = {
+  addReorder: addReorder,
   getSummary: getSummary,
   getQuantity: getQuantity,
   changeQuantity: changeQuantity,

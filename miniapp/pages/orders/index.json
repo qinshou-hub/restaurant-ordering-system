@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "我的订单",
+  "pageOrientation": "portrait",
   "enablePullDownRefresh": true,
   "backgroundTextStyle": "dark"
 }

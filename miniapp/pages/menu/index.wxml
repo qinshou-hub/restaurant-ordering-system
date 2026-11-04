@@ -1,5 +1,8 @@
 <!-- 顾客菜单与购物车：页面结构与事件绑定，行为实现见同目录 JS。 -->
-<view class="page">
+<view class="page customer-page">
+    <view class="store-switch" bindtap="chooseRestaurant">{{restaurantName || '当前餐厅'}} · 切换餐厅 ›</view>
+    <view class="store-switch" wx:if="{{restaurantConfig.orderMode === 0}}" bindtap="goDining">堂食用餐：{{currentTable ? currentTable.tableCode + ' · 查看本桌账单' : '加入本桌、查看加菜批次与整桌账单'}} ›</view>
+    <view class="menu-heading"><view><view class="customer-title">菜单点餐</view><view class="customer-subtitle">选择喜欢的菜品，加入购物车</view></view><view class="menu-table-tag" wx:if="{{currentTable}}">桌号 {{currentTable.tableCode}}</view></view>
 
     <!-- 加载中 -->
     <view class="state-box" wx:if="{{loading}}">
@@ -50,8 +53,24 @@
                     <text>{{category.name}}</text>
                 </view>
 
-                <view class="empty-dishes" wx:if="{{category.dishes.length === 0}}">
-                    当前分类暂无可用菜品
+                <block wx:if="{{category.virtualBought}}">
+                    <view class="bought-notice" wx:if="{{category.message}}">{{category.message}}</view>
+                    <view class="last-purchase" wx:if="{{category.latest}}">
+                        <view class="last-purchase-header">
+                            <view><view class="last-purchase-title">最近一次购买</view><view class="last-purchase-time">{{category.latest.timeText}}</view></view>
+                            <view class="last-purchase-action"><view class="last-purchase-price">上次合计 ¥{{category.latest.historicalTotalText}}</view><button class="reorder-button" size="mini" loading="{{reorderLoading}}" disabled="{{reorderLoading}}" data-order-id="{{category.latest.orderId}}" data-source-type="{{category.latest.sourceType}}" bindtap="openLastReorder">再来一单</button></view>
+                        </view>
+                        <view class="last-purchase-item" wx:for="{{category.latest.items}}" wx:key="itemId" wx:for-item="previous">
+                            <image wx:if="{{previous.imageUrl}}" class="last-purchase-image" src="{{previous.imageUrl}}" mode="aspectFill" />
+                            <view class="last-purchase-name">{{previous.historicalName}}<view class="last-purchase-reason" wx:if="{{!previous.available}}">{{previous.reason}}</view></view><text>×{{previous.quantity}}</text>
+                        </view>
+                        <view class="last-purchase-time">再次购买以当前价格和可选搭配为准</view>
+                    </view>
+                    <view class="bought-list-label" wx:if="{{category.dishes.length}}">买过的菜品 · 按最近购买排序</view>
+                </block>
+
+                <view class="empty-dishes" wx:if="{{category.dishes.length === 0 && !category.message}}">
+                    {{category.virtualBought ? '暂无买过的菜品，完成购买后会自动出现' : '当前分类暂无可用菜品'}}
                 </view>
 
                 <view class="category-dishes" wx:else>
@@ -62,6 +81,7 @@
                         wx:for-index="dishIndex"
                         class="dish-card"
                         data-id="{{dish.id}}"
+                        data-unavailable="{{dish.boughtUnavailable}}"
                         bindtap="openDishDetail"
                     >
                         <view class="dish-image-box">
@@ -83,17 +103,20 @@
                         </view>
 
                         <view class="dish-info">
-                            <view class="dish-name">{{dish.name}}</view>
+                            <view class="dish-name"><text class="dish-name-text">{{dish.name}}</text><text class="bought-count" wx:if="{{category.virtualBought}}">买过{{dish.boughtCount}}次</text></view>
                             <view class="dish-description">{{dish.description || '暂无菜品描述'}}</view>
 
                             <view class="dish-bottom">
                                 <view class="dish-price">¥{{dish.price}}</view>
 
                                 <view class="quantity-control">
+                                    <view class="bought-unavailable" wx:if="{{dish.boughtUnavailable}}">{{dish.unavailableReason}}</view>
+                                    <block wx:else>
                                     <view class="quantity-button minus-button" wx:if="{{dish.quantity > 0}}" data-category-index="{{categoryIndex}}" data-dish-index="{{dishIndex}}" catchtap="subtractDish">−</view>
                                     <view class="quantity-text" wx:if="{{dish.quantity > 0}}">{{dish.quantity}}</view>
                                     <view class="package-select-button" wx:if="{{dish.dishType === 'PACKAGE' && dish.quantity <= 0}}" data-category-index="{{categoryIndex}}" data-dish-index="{{dishIndex}}" catchtap="addDish">选套餐</view>
                                     <view class="quantity-button plus-button" wx:else data-category-index="{{categoryIndex}}" data-dish-index="{{dishIndex}}" catchtap="addDish">+</view>
+                                    </block>
                                 </view>
                             </view>
                         </view>
@@ -112,21 +135,19 @@
         <view class="cart-summary" bindtap="showCart">
 
             <view class="cart-icon-box">
-                <text class="cart-icon">🛒</text>
+                <view class="cart-bag"><view class="cart-bag-handle"></view></view>
 
                 <view class="cart-badge" wx:if="{{totalCount > 0}}">
                     {{totalCount}}
                 </view>
             </view>
 
-            <view class="cart-price">
-                ¥{{totalPrice}}
-            </view>
+            <view><view class="cart-price">¥{{totalPrice}}</view><view class="cart-count-hint">{{totalCount > 0 ? '已选 ' + totalCount + ' 份 · 查看明细' : '购物车还是空的'}}</view></view>
 
         </view>
 
         <view class="checkout-button {{totalCount <= 0 ? 'checkout-disabled' : ''}}" bindtap="goCheckout">
-            {{totalCount > 0 ? '去结算' : '请选择菜品'}}
+            {{totalCount > 0 ? (restaurantConfig.orderMode === 0 ? '提交订单' : '去结算') : '请选择菜品'}}
         </view>
 
     </view>
@@ -142,9 +163,7 @@
                     已选菜品
                 </text>
 
-                <text class="clear-cart" bindtap="clearCart">
-                    清空
-                </text>
+                <view class="cart-header-actions"><text class="clear-cart" bindtap="clearCart">清空</text><text class="cart-close" bindtap="hideCart">收起 ⌄</text></view>
 
             </view>
 
@@ -161,10 +180,10 @@
                         <view class="cart-item-price">
                             ¥{{item.price}} × {{item.quantity}}
                         </view>
+                        <view class="cart-item-selection" wx:if="{{item.selectionText}}">{{item.selectionText}}</view>
 
                     </view>
 
-                        <view class="cart-item-selection" wx:if="{{item.selectionText}}">{{item.selectionText}}</view>
                     <view class="cart-item-right">
 
                         <view class="cart-subtotal">
@@ -205,6 +224,8 @@
 
             </view>
 
+            <view class="cart-actions"><button bindtap="hideCart">继续选菜</button><button class="cart-checkout" bindtap="goCheckout" disabled="{{totalCount <= 0}}">{{restaurantConfig.orderMode === 0 ? '提交订单' : '去结算'}}</button></view>
+
         </view>
 
     </view>
@@ -212,3 +233,23 @@
 </view>
 
 <package-selector visible="{{packageSelectorVisible}}" dish="{{currentPackage}}" initial-selections="{{initialPackageSelections}}" bind:close="closePackageSelector" bind:confirm="confirmPackageSelection" />
+
+<!-- 再来一单只回填购物车：所有差异都可滚动核对，未确认绝不写购物车或生成订单。 -->
+<view class="reorder-mask" wx:if="{{reorderPreview}}" bindtap="cancelReorder">
+    <view class="reorder-panel" catchtap="stopPropagation">
+        <view class="reorder-title">确认再来一单</view>
+        <view class="reorder-intro">按当前价格加入现有购物车，不清空已选菜品，不自动下单。</view>
+        <scroll-view class="reorder-content" scroll-y>
+            <view class="reorder-warning" wx:if="{{reorderMessage}}">{{reorderMessage}}</view>
+            <view class="reorder-warning" wx:for="{{reorderPreview.differences}}" wx:key="*this">{{item}}</view>
+            <view class="reorder-line {{item.available ? '' : 'reorder-line-disabled'}}" wx:for="{{reorderPreview.items}}" wx:key="itemId">
+                <view class="reorder-line-name">{{item.name || item.historicalName}} ×{{item.quantity}}</view>
+                <view wx:if="{{item.available}}">当前单价 ¥{{item.priceText}}</view>
+                <view class="reorder-line-selection" wx:if="{{item.selectionText}}">{{item.selectionText}}</view>
+                <view class="reorder-warning" wx:if="{{!item.available}}">{{item.reason}}（本次不加入，请手动选购）</view>
+            </view>
+        </scroll-view>
+        <view class="reorder-total">可加入 {{reorderPreview.availableCount}} 项，合计 ¥{{reorderPreview.totalText}}</view>
+        <view class="reorder-actions"><button bindtap="cancelReorder">取消</button><button class="reorder-confirm" bindtap="confirmReorder" loading="{{reorderConfirming}}" disabled="{{reorderConfirming || !reorderPreview.availableCount}}">确认加入购物车</button></view>
+    </view>
+</view>

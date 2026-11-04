@@ -92,6 +92,9 @@ function downTable(tableId) {
 }
 
 module.exports = {
+  generateCode: function(id) {
+    return requestUtil.request({url:'/api/tables/manage/' + id + '/code', method:'POST', timeout:45000});
+  },
   getAvailableTable: getAvailableTable,
 
   getManageTables: getManageTables,

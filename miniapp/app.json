@@ -1,16 +1,32 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/staff-home/index",
+    "pages/staff-kitchen/index",
+    "pages/staff-members/index",
+    "pages/staff-menu/index",
     "pages/menu/index",
     "pages/dish-detail/index",
     "pages/orders/index",
     "pages/confirm/index",
+    "pages/dining/index",
+    "pages/merchant-dining/index",
+    "pages/merchant-layout/index",
+    "pages/merchant-dining-report/index",
     "pages/merchant-home/index",
+    "pages/merchant-pickup-home/index",
+    "pages/merchant-dining-home/index",
+    "pages/merchant-dashboard/index",
+    "pages/admin-home/index",
+    "pages/admin-users/index",
+    "pages/admin-restaurants/index",
+    "pages/restaurants/index",
+    "pages/admin-audit/index",
     "pages/merchant-orders/index",
+    "pages/merchant-order-report/index",
     "pages/merchant-tables/index",
     "pages/merchant-categories/index",
-    "pages/merchant-dishes/index",
-    "pages/merchant-settings/index"
+    "pages/merchant-dishes/index"
   ],
   "window": {
     "navigationBarTitleText": "扫码点餐",
@@ -21,7 +37,7 @@
   },
   "tabBar": {
     "color": "#888888",
-    "selectedColor": "#07c160",
+    "selectedColor": "#1677ff",
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [
@@ -39,5 +55,15 @@
       }
     ]
   },
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "resizable": true,
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于堂食扫码入桌时核验您是否在餐厅附近；不持续追踪，拒绝授权可由服务员代点"
+    }
+  },
+  "requiredPrivateInfos": [
+    "getLocation",
+    "chooseLocation"
+  ]
 }

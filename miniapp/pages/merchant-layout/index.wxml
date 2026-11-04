@@ -1,0 +1,25 @@
+<view class="layout-page {{staffWide ? 'wide' : ''}}">
+ <view class="heading"><view><view class="title">餐厅布局</view><view class="muted">按实际位置布置餐桌，发布后供前台与服务员使用</view></view><view class="chip">{{dirty ? '有未保存修改' : (published ? '已有发布版本' : '尚未发布')}} · V{{revision}}</view></view>
+ <view class="error" wx:if="{{error}}">{{error}}</view><view class="ui-empty" wx:if="{{loading}}">正在读取布局与餐桌…</view>
+ <button wx:if="{{!ready && !loading}}" bindtap="load">重新加载</button>
+ <block wx:if="{{ready}}">
+ <view class="toolbar"><button bindtap="addFloor" disabled="{{busy || preview}}">＋ 新增楼层</button><button bindtap="renameFloor" disabled="{{busy || preview || !floorNames.length}}">重命名</button><button data-step="-1" bindtap="moveFloor" disabled="{{busy || preview || floorIndex === 0}}">楼层前移</button><button data-step="1" bindtap="moveFloor" disabled="{{busy || preview || floorIndex >= floorNames.length-1}}">楼层后移</button><button bindtap="removeFloor" disabled="{{busy || preview || !floorNames.length}}">移除楼层</button></view>
+ <scroll-view scroll-x class="floor-scroll"><view class="floor-tabs"><button wx:for="{{floorNames}}" wx:key="*this" data-index="{{index}}" bindtap="floor" class="{{floorIndex === index ? 'active' : ''}}">{{item}}</button></view></scroll-view>
+ <view class="editor-grid">
+  <view class="canvas-card"><view class="canvas-toolbar"><view class="muted">{{preview ? '布局示意预览，不显示实时营业状态' : '点选图形后，拖动右上角蓝色手柄；10单位网格吸附'}} · {{zoom * 100}}%</view><view class="toolbar"><button data-step="-0.25" bindtap="zoom">－</button><button data-step="0.25" bindtap="zoom">＋</button></view></view>
+   <floor-map items="{{items}}" editing="{{!preview && !busy}}" selected="{{selected.id}}" zoom="{{zoom}}" bind:select="select" bind:dragstart="dragStart" bind:dragmove="dragMove" bind:dragend="dragEnd" bind:dragcancel="cancelDrag"/>
+   <view class="muted">画布 1000 × 700；放大后可横向、纵向滑动。图形大小仅用于示意，不代表真实建筑尺寸。</view>
+  </view>
+  <view class="property-card" wx:if="{{!preview}}">
+   <view class="section-title">添加到当前楼层</view><picker range="{{available}}" range-key="tableCode" bindchange="addTable" disabled="{{busy || !floorNames.length || !available.length}}"><view class="picker">＋ 选择未布置餐桌（{{available.length}}）⌄</view></picker>
+   <view class="toolbar"><button data-kind="WALL" bindtap="addElement" disabled="{{busy}}">墙体</button><button data-kind="STAIRS" bindtap="addElement" disabled="{{busy}}">楼梯</button><button data-kind="ENTRY" bindtap="addElement" disabled="{{busy}}">出入口</button><button data-kind="TEXT" bindtap="addElement" disabled="{{busy}}">区域文字</button></view>
+   <block wx:if="{{selected}}"><view class="section-title">图形属性</view><view class="muted">{{selected.kind === 'TABLE' ? '已绑定原有餐桌，移除图形不删除餐桌' : '建筑与区域示意'}} · {{selected.rotation}}°</view>
+    <view wx:if="{{selected.kind !== 'TABLE'}}"><view class="label">显示文字</view><input value="{{selected.label}}" maxlength="40" data-key="label" bindchange="property" disabled="{{busy}}"/></view>
+    <view class="fields"><view><view class="label">横向位置 X</view><input type="number" value="{{selected.x}}" data-key="x" bindchange="property" disabled="{{busy}}"/></view><view><view class="label">纵向位置 Y</view><input type="number" value="{{selected.y}}" data-key="y" bindchange="property" disabled="{{busy}}"/></view><view><view class="label">宽度</view><input type="number" value="{{selected.width}}" data-key="width" bindchange="property" disabled="{{busy}}"/></view><view><view class="label">高度</view><input type="number" value="{{selected.height}}" data-key="height" bindchange="property" disabled="{{busy}}"/></view></view>
+    <view class="toolbar"><button bindtap="rotate" disabled="{{busy}}">旋转90°</button><button wx:if="{{selected.kind === 'TABLE'}}" bindtap="shape" disabled="{{busy}}">{{selected.shape === 'ROUND' ? '改为方桌' : '改为圆桌'}}</button><button class="danger" bindtap="remove" disabled="{{busy}}">移除图形</button></view>
+   </block><view class="ui-note" wx:else>点击画布中的图形编辑位置、大小和方向。所有餐桌最多布置一次；未布置餐桌在营业页面仍可操作。</view>
+  </view>
+ </view>
+ <view class="footer"><view class="toolbar"><button bindtap="undo" disabled="{{busy || preview || !canUndo}}">撤销</button><button bindtap="redo" disabled="{{busy || preview || !canRedo}}">重做</button><button bindtap="preview" disabled="{{busy}}">{{preview ? '返回编辑' : '预览布局'}}</button><button bindtap="reload" disabled="{{busy}}">重新加载</button></view><view class="toolbar"><button bindtap="saveDraft" disabled="{{busy}}">保存草稿</button><button class="primary" bindtap="publish" disabled="{{busy}}" loading="{{busy}}">发布布局</button></view></view>
+ </block>
+</view>

@@ -1,3 +1,4 @@
+const staffLayout = require('../../utils/staff-layout');
 /** 订单管理：状态筛选、接单和完成操作；后端负责最终状态校验。 */
 const logger = require('../../utils/logger');
 
@@ -5,7 +6,12 @@ const auth = require('../../utils/auth');
 const orderApi = require('../../utils/order');
 
 Page({
+  onLoad: function () { staffLayout.update(this); },
+  onResize: function (event) { staffLayout.resize(this, event); },
   data: {
+    staffUnit: 0.5,
+    staffWide: false,
+    staffColumns: 2,
     loading: false,
     errorMessage: '',
 
@@ -25,6 +31,8 @@ Page({
      * 0 = 待支付
      */
     activeFilter: 'all',
+    filterScrollTarget: 'order-filter-all',
+    activeFilterName: '全部',
 
     filters: [
       {
@@ -55,7 +63,8 @@ Page({
 
     // 当前正在操作的订单
     operatingId: null,
-    operatingType: ''
+    operatingType: '',
+    expandedOrder: null
   },
 
   /**
@@ -170,9 +179,13 @@ Page({
    */
   selectFilter: function (event) {
     const value = String(event.currentTarget.dataset.value);
+    if (!this.data.filters.some(function (item) { return item.value === value; })) return;
 
     this.setData({
-      activeFilter: value
+      activeFilter: value,
+      filterScrollTarget: ''
+    }, () => {
+      this.setData({ filterScrollTarget: 'order-filter-' + value });
     });
 
     this.applyFilter(value, this.data.allOrders);
@@ -183,6 +196,15 @@ Page({
    */
   applyFilter: function (filterValue, orders) {
     let visibleOrders = orders;
+    // 数量始终基于完整列表，切换筛选不会把其他状态的数量清零。
+    const filters = this.data.filters.map(function (filter) {
+      return Object.assign({}, filter, {
+        count: filter.value === 'all' ? orders.length : orders.filter(function (order) {
+          return Number(order.status) === Number(filter.value);
+        }).length
+      });
+    });
+    const active = filters.find(function (filter) { return filter.value === filterValue; });
 
     if (filterValue !== 'all') {
       const status = Number(filterValue);
@@ -192,10 +214,34 @@ Page({
       });
     }
 
+    // 按当前列数折返排列；末行从旧到新，保持最旧订单在左下。
+    const columns = this.data.staffColumns || 2;
+    const visualOrders = [];
+    for (let start = 0, row = 0; start < visibleOrders.length; start += columns, row += 1) {
+      const pair = visibleOrders.slice(start, start + columns);
+      if (start > 0 && (row % 2 === 1 || start + columns >= visibleOrders.length)) pair.reverse();
+      visualOrders.push.apply(visualOrders, pair);
+    }
+
     this.setData({
-      visibleOrders: visibleOrders
+      visibleOrders: visualOrders,
+      filters: filters,
+      activeFilterName: active ? active.name : '全部'
     });
   },
+
+  onStaffResize: function () {
+    this.applyFilter(this.data.activeFilter, this.data.allOrders);
+  },
+
+  viewFullOrder: function (event) {
+    const orderId = Number(event.currentTarget.dataset.id);
+    const order = this.data.allOrders.find(function (item) { return item.id === orderId; });
+    if (order) this.setData({ expandedOrder: order });
+  },
+
+  closeFullOrder: function () { this.setData({ expandedOrder: null }); },
+  stopPropagation: function () {},
 
   /**
    * 点击接单
@@ -386,6 +432,11 @@ function normalizeOrder(order) {
     totalPriceText: (Number(order.totalPrice) || 0).toFixed(2),
 
     items: items,
+    compactItems: items.slice(0, 2),
+    itemCount: items.length,
+    totalQuantity: items.reduce(function (sum, item) { return sum + (Number(item.quantity) || 0); }, 0),
+    // 后端时间已是本地业务时间，直接截取展示，避免 Date 再次转换时区。
+    shortTime: formatPreviewTime(order.createTime),
 
     // 已支付订单可以接单
     canAccept: status === 1,
@@ -393,4 +444,9 @@ function normalizeOrder(order) {
     // 制作中订单可以完成
     canFinish: status === 2
   });
+}
+
+function formatPreviewTime(value) {
+  const match = typeof value === 'string' && value.match(/^\d{4}-(\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+  return match ? match[1] + ' ' + match[2] : '时间未知';
 }

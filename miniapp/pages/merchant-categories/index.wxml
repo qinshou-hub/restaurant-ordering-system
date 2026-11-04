@@ -1,5 +1,10 @@
 <!-- 分类维护与排序：页面结构与事件绑定，行为实现见同目录 JS。 -->
-<view class="page">
+<view class="page staff-page staff-merchant-categories {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+
+<view class="page-heading">
+  <view class="heading-copy"><view class="page-title">菜品分类</view><view class="page-subtitle">管理顾客菜单的分类与展示顺序</view></view>
+  <button class="add-button" size="mini" type="primary" disabled="{{loading || sorting || categoryDrag || operatingId !== null}}" bindtap="openAddForm">＋ 新增分类</button>
+</view>
 
 <!-- 分类统计 -->
 <view class="summary-card">
@@ -33,13 +38,7 @@
 
 </view>
 
-<button
-  class="add-button"
-  type="primary"
-  bindtap="openAddForm"
->
-  ＋ 新增分类
-</button>
+<view class="list-heading"><text>分类列表</text><text class="sort-guide">{{sorting ? '正在保存顺序…' : '按住卡片右上角，可拖动排序'}}</text></view>
 
 <view
   class="state-box"
@@ -78,7 +77,7 @@
 </view>
 
 <view
-  class="category-list"
+  class="category-list {{categoryDrag ? 'category-list-dragging' : ''}}"
   wx:else
 >
 
@@ -90,8 +89,11 @@
     style="transform: translate3d({{item.dragX || 0}}px, {{item.dragY || 0}}px, 0);"
   >
 
+    <view class="category-top">
+    <view class="status-badge {{item.status === 1 ? 'status-enabled' : 'status-disabled'}}">{{item.status === 1 ? '已启用' : '已停用'}}</view>
     <view
       class="category-drag-handle"
+      aria-label="拖动调整分类顺序"
       data-index="{{index}}"
       catchtouchstart="startCategoryDrag"
       catchtouchmove="moveCategoryDrag"
@@ -102,28 +104,20 @@
         <view class="category-drag-dot" wx:for="{{[1, 2, 3, 4, 5, 6]}}" wx:key="*this" />
       </view>
     </view>
+    </view>
 
     <view class="category-main">
 
       <view class="category-info">
 
-        <view class="category-name">
-          {{item.name}}
-        </view>
+        <view class="category-id">展示顺序 {{index + 1}} · ID {{item.id}}</view>
+        <view class="category-name">{{item.name}}</view>
 
-        <view class="category-id">
-          分类ID：{{item.id}}
-        </view>
-
-      </view>
-
-      <view
-        class="status-badge {{item.status === 1 ? 'status-enabled' : 'status-disabled'}}"
-      >
-        {{item.statusName}}
       </view>
 
     </view>
+
+    <view class="visibility-note">{{item.status === 1 ? '顾客菜单中可见' : '已从顾客菜单隐藏'}}</view>
 
     <view class="action-bar">
 
@@ -131,10 +125,10 @@
         class="action-button edit-button"
         size="mini"
         data-id="{{item.id}}"
-        disabled="{{operatingId !== null}}"
+        disabled="{{sorting || categoryDrag || operatingId !== null}}"
         bindtap="openEditForm"
       >
-        修改
+        编辑分类
       </button>
 
       <button
@@ -144,7 +138,7 @@
         data-id="{{item.id}}"
         data-name="{{item.name}}"
         loading="{{operatingId === item.id && operatingType === 'down'}}"
-        disabled="{{operatingId !== null}}"
+        disabled="{{sorting || categoryDrag || operatingId !== null}}"
         bindtap="handleDown"
       >
         停用
@@ -157,7 +151,7 @@
         data-id="{{item.id}}"
         data-name="{{item.name}}"
         loading="{{operatingId === item.id && operatingType === 'up'}}"
-        disabled="{{operatingId !== null}}"
+        disabled="{{sorting || categoryDrag || operatingId !== null}}"
         bindtap="handleUp"
       >
         启用
@@ -177,38 +171,38 @@
 >
 
   <view
-    class="form-panel"
+    class="form-panel category-editor"
     catchtap="stopPropagation"
   >
 
-    <view class="form-title">
-      {{formTitle}}
+    <view class="ui-editor-header">
+      <view class="ui-editor-icon">类</view>
+      <view class="ui-editor-heading"><view class="ui-editor-eyebrow">{{editingId === null ? '创建菜品分类' : '维护菜品分类'}}</view><view class="form-title">{{formTitle}}</view><view class="ui-editor-subtitle">清晰归类，让顾客更快找到想吃的菜</view></view>
+      <button class="ui-editor-close" bindtap="closeForm" disabled="{{submitting}}" aria-label="关闭分类表单">×</button>
     </view>
-
+    <scroll-view class="category-editor-scroll" scroll-y>
+    <view class="ui-editor-content"><view class="ui-section">
     <view class="form-field">
 
-      <view class="field-label">
-        分类名称
-      </view>
+      <view class="ui-field-heading"><view>分类名称<text class="ui-required">*</text></view><text class="ui-counter">显示宽度 {{categoryNameWidth}} / 16</text></view>
 
       <textarea
         class="field-input category-name-input"
         placeholder="例如：招牌菜，支持手动换行"
         maxlength="32"
+        disabled="{{submitting}}"
+        placeholder-class="category-placeholder"
         value="{{formData.name}}"
         bindinput="inputName"
       ></textarea>
 
-      <view class="field-count">
-        显示宽度 {{categoryNameWidth}}/16
-      </view>
+      <view class="field-count">支持手动换行，最多显示两行</view>
 
     </view>
 
-    <view class="form-tip">
-      名称最多相当于8个汉字或16个英文字母，可按回车手动分成两行；手动换行时每行最多相当于4个汉字。新增分类默认启用，修改名称不会改变分类状态。
     </view>
-
+    <view class="ui-note"><view class="ui-note-title">名称显示规则</view><view>最多相当于8个汉字或16个英文字母；手动换行后，每行最多相当于4个汉字。</view><view>{{editingId === null ? '新分类默认启用，保存后将在顾客菜单展示。' : '仅修改名称，不改变当前分类的启停状态和展示顺序。'}}</view></view>
+    </view></scroll-view>
     <view class="form-actions">
 
       <button
@@ -226,7 +220,7 @@
         disabled="{{submitting}}"
         bindtap="submitForm"
       >
-        {{submitting ? '保存中……' : '保存'}}
+        {{submitting ? '保存中…' : (editingId === null ? '创建分类' : '保存修改')}}
       </button>
 
     </view>
@@ -240,15 +234,13 @@
 <view
   class="category-drag-mirror {{categoryDragMirror.dropping ? 'category-drag-dropping' : ''}}"
   wx:if="{{categoryDragMirror}}"
-  style="left: {{categoryDragMirror.left}}px; top: {{categoryDragMirror.top}}px; width: {{categoryDragMirror.width}}px; height: {{categoryDragMirror.height}}px;"
+  style="--staff-unit: {{staffUnit}}px; transform: translate3d({{categoryDragMirror.left}}px, {{categoryDragMirror.top}}px, 0); width: {{categoryDragMirror.width}}px; height: {{categoryDragMirror.height}}px;"
 >
+  <view class="category-top"><view class="status-badge {{categoryDragMirror.category.status === 1 ? 'status-enabled' : 'status-disabled'}}">{{categoryDragMirror.category.statusName}}</view><text class="drag-label">拖动中</text></view>
   <view class="category-main">
     <view class="category-info">
       <view class="category-name">{{categoryDragMirror.category.name}}</view>
       <view class="category-id">分类ID：{{categoryDragMirror.category.id}}</view>
-    </view>
-    <view class="status-badge {{categoryDragMirror.category.status === 1 ? 'status-enabled' : 'status-disabled'}}">
-      {{categoryDragMirror.category.statusName}}
     </view>
   </view>
   <view class="category-drag-mirror-tip">拖动到目标位置</view>

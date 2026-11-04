@@ -10,9 +10,7 @@ import lombok.Setter;
 @Table(name = "restaurant_config")
 public class RestaurantConfig {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.IDENTITY)
-  private Long id;
+  @Id private Long id;
 
   /**
    * 订单模式

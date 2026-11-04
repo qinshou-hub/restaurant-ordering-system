@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "分类管理",
   "enablePullDownRefresh": false,
-  "backgroundTextStyle": "dark"
+  "backgroundTextStyle": "dark",
+  "pageOrientation": "auto"
 }

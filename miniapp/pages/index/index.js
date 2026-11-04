@@ -1,4 +1,5 @@
 /** 登录入口：验证身份并按后端角色路由；开发面板只在开发版可用。 */
+const staffLayout = require('../../utils/staff-layout');
 const logger = require('../../utils/logger');
 
 const auth = require('../../utils/auth');
@@ -9,6 +10,8 @@ const roleRouter = require('../../utils/role-router');
 
 Page({
   data: {
+    staffUnit: 0.5,
+    staffWide: false,
     loading: false,
 
     devMode: config.DEV_MODE,
@@ -38,6 +41,7 @@ Page({
    * 启动路由页加载。
    */
   onLoad: function (options) {
+    staffLayout.update(this);
     const safeOptions = options || {};
 
     this.refreshLocalState();
@@ -63,6 +67,10 @@ Page({
     }
 
     this.startBootstrap();
+  },
+
+  onResize: function (event) {
+    staffLayout.resize(this, event);
   },
 
   /**
@@ -136,7 +144,15 @@ Page({
    * 商家模拟登录并自动跳转。
    */
   startMerchantLogin: function () {
-    this.runMockLogin(auth.mockMerchantLogin, '商家');
+    this.runMockLogin(auth.mockMerchantLogin, '店长');
+  },
+  startFastfoodOwnerLogin: function () {
+    this.runMockLogin(auth.mockFastfoodOwnerLogin, '快餐店长');
+  },
+  startStaffLogin: function(e) {
+    const role=e.currentTarget.dataset.role;
+    const names={MANAGER:'经理',CASHIER:'前台',KITCHEN:'后厨',WAITER:'服务员'};
+    if(names[role])this.runMockLogin(()=>auth.mockStaffLogin(role),names[role]);
   },
 
   /**

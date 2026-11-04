@@ -1,3 +1,4 @@
+const staffLayout = require('../../utils/staff-layout');
 /** 菜品管理：基础资料、OCR 辅助录入、图片管理及套餐配置。 */
 const logger = require('../../utils/logger');
 
@@ -15,6 +16,8 @@ const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 const ocrUtil = require('../../utils/ocr');
 const normalizeOcrFillText = ocrUtil.normalizeFillText;
+// 与 dish-ocr.wxss 的文字框字号保持一致；完整内容由下方预览展示。
+const OCR_OVERLAY_FONT_SIZE = 14;
 
 function loadOcrImageSize(filePath, selectedFile) {
   return new Promise(function (resolve) {
@@ -39,7 +42,12 @@ function loadOcrImageSize(filePath, selectedFile) {
 let pendingImageSequence = 0;
 
 Page({
+  onLoad: function () { staffLayout.update(this); },
+  onResize: function (event) { staffLayout.resize(this, event); },
   data: {
+    staffUnit: 0.5,
+    staffWide: false,
+    staffColumns: 2,
     loading: false,
     errorMessage: '',
 
@@ -60,6 +68,8 @@ Page({
       }
     ],
     categoryFilterIndex: 0,
+    categoryFilterText: '',
+    nameFilterText: '',
 
     // 状态筛选器
     statusFilterOptions: [
@@ -77,6 +87,7 @@ Page({
       }
     ],
     statusFilterIndex: 0,
+    statusFilterText: '',
 
     // 统计
     totalCount: 0,
@@ -137,10 +148,9 @@ Page({
     ocrSelectedCategoryIndex: -1,
     ocrZoomVisible: false,
     ocrZoomWidth: 0,
-    ocrZoomHeight: 0,
     ocrZoomScale: 1.8,
     ocrZoomScaleText: '180%',
-    ocrZoomFontSize: 16,
+    ocrZoomFontSize: 12.6,
 
     formCategoryIndex: 0,
 
@@ -374,10 +384,13 @@ Page({
    */
   changeCategoryFilter: function (event) {
     const index = Number(event.detail.value);
+    const option = this.data.categoryFilterOptions[index];
+    if (!option) return;
 
     this.setData(
       {
-        categoryFilterIndex: index
+        categoryFilterIndex: index,
+        categoryFilterText: index === 0 ? '' : option.label
       },
 
       function () {
@@ -391,16 +404,36 @@ Page({
    */
   changeStatusFilter: function (event) {
     const index = Number(event.detail.value);
+    const option = this.data.statusFilterOptions[index];
+    if (!option) return;
 
     this.setData(
       {
-        statusFilterIndex: index
+        statusFilterIndex: index,
+        statusFilterText: index === 0 ? '' : option.label
       },
 
       function () {
         this.applyFilters();
       }
     );
+  },
+
+  inputCategoryFilter: function (event) {
+    this.setData({ categoryFilterText: event.detail.value, categoryFilterIndex: 0 }, () => this.applyFilters());
+  },
+
+  /** 名称只支持手动输入，和分类、状态同时匹配，不额外请求接口。 */
+  inputNameFilter: function (event) {
+    this.setData({ nameFilterText: event.detail.value }, () => this.applyFilters());
+  },
+
+  clearNameFilter: function () {
+    this.setData({ nameFilterText: '' }, () => this.applyFilters());
+  },
+
+  inputStatusFilter: function (event) {
+    this.setData({ statusFilterText: event.detail.value, statusFilterIndex: 0 }, () => this.applyFilters());
   },
 
   /**
@@ -414,13 +447,21 @@ Page({
     const categoryId = categoryOption ? categoryOption.id : null;
 
     const statusValue = statusOption ? statusOption.value : 'all';
+    const categoryText = this.data.categoryFilterText.trim().toLowerCase();
+    const statusText = this.data.statusFilterText.trim();
+    const nameText = this.data.nameFilterText.trim().toLowerCase();
 
     const visibleDishes = this.data.allDishes.filter(function (dish) {
-      const categoryMatched = categoryId === null || Number(dish.categoryId) === Number(categoryId);
+      const categoryMatched = categoryId !== null
+        ? Number(dish.categoryId) === Number(categoryId)
+        : (!categoryText || categoryText === '全部分类' || String(dish.categoryName || '未分类').toLowerCase().includes(categoryText));
 
-      const statusMatched = statusValue === 'all' || Number(dish.status) === Number(statusValue);
+      const statusMatched = statusValue !== 'all'
+        ? Number(dish.status) === Number(statusValue)
+        : (!statusText || statusText === '全部状态' || (Number(dish.status) === 1 ? '已上架' : '已下架').includes(statusText));
 
-      return categoryMatched && statusMatched;
+      const nameMatched = !nameText || String(dish.name || '').toLowerCase().includes(nameText);
+      return nameMatched && categoryMatched && statusMatched;
     });
 
     this.setData({
@@ -435,7 +476,10 @@ Page({
     this.setData(
       {
         categoryFilterIndex: 0,
-        statusFilterIndex: 0
+        statusFilterIndex: 0,
+        categoryFilterText: '',
+        nameFilterText: '',
+        statusFilterText: ''
       },
 
       function () {
@@ -829,15 +873,14 @@ Page({
     }
     const systemInfo = wx.getSystemInfoSync();
     const screenWidth = Number(systemInfo.windowWidth) || 375;
-    const screenHeight = Number(systemInfo.windowHeight) || 667;
-    const scale = 1.8;
+    const scale = this.data.staffWide ? 1.4 : 1.8;
+    const imageWidth = this.data.staffWide ? screenWidth - Math.min(360, Math.max(240, screenWidth * 0.32)) : screenWidth;
     this.setData({
       ocrZoomVisible: true,
       ocrZoomScale: scale,
       ocrZoomScaleText: Math.round(scale * 100) + '%',
-      ocrZoomWidth: Math.round(screenWidth * scale),
-      ocrZoomFontSize: Math.round(((9 * screenWidth) / 375) * scale * 10) / 10,
-      ocrZoomHeight: Math.max(240, screenHeight - 180)
+      ocrZoomWidth: Math.round(imageWidth * scale),
+      ocrZoomFontSize: Math.round((this.data.staffWide ? 12 : OCR_OVERLAY_FONT_SIZE * (this.data.staffUnit || 0.5)) * scale * 10) / 10
     });
   },
 
@@ -850,11 +893,12 @@ Page({
     const scale = Math.max(1, Math.min(3, Math.round((this.data.ocrZoomScale + delta) * 10) / 10));
     const systemInfo = wx.getSystemInfoSync();
     const screenWidth = Number(systemInfo.windowWidth) || 375;
+    const imageWidth = this.data.staffWide ? screenWidth - Math.min(360, Math.max(240, screenWidth * 0.32)) : screenWidth;
     this.setData({
       ocrZoomScale: scale,
       ocrZoomScaleText: Math.round(scale * 100) + '%',
-      ocrZoomWidth: Math.round(screenWidth * scale),
-      ocrZoomFontSize: Math.round(((9 * screenWidth) / 375) * scale * 10) / 10
+      ocrZoomWidth: Math.round(imageWidth * scale),
+      ocrZoomFontSize: Math.round((this.data.staffWide ? 12 : OCR_OVERLAY_FONT_SIZE * (this.data.staffUnit || 0.5)) * scale * 10) / 10
     });
   },
 
@@ -881,6 +925,16 @@ Page({
       return Number(item.index) === blockIndex;
     });
     if (!block) {
+      return;
+    }
+    // 注意 null 与数字 0 必须区分，首次点击第一个文字框也应正常选中。
+    if (this.data.ocrSelectedBlockIndex !== null &&
+        Number(this.data.ocrSelectedBlockIndex) === Number(block.index)) {
+      this.setData({
+        ocrSelectedBlockIndex: null,
+        ocrSelectedText: '',
+        ocrSelectedCategoryIndex: -1
+      });
       return;
     }
     this.setData({

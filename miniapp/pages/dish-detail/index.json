@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "菜品详情",
+  "pageOrientation": "portrait",
   "enablePullDownRefresh": false,
   "usingComponents": {
     "package-selector": "/components/package-selector/index"

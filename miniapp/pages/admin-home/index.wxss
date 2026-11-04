@@ -1,0 +1,4 @@
+@import "../../styles/admin.wxss";
+
+@import "../../styles/staff-responsive.wxss";
+.admin-page .platform-hero{background:linear-gradient(120deg,#1677ff,#398eff);border-color:#1677ff;color:#fff;padding:24px}.platform-hero .title{color:#fff;font-size:25px}.platform-hero .muted{color:rgba(255,255,255,.82);margin-top:12px}.platform-eyebrow{font-size:12px;letter-spacing:1px;margin-bottom:8px;color:rgba(255,255,255,.75)}.platform-account{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.2);font-size:14px}.staff-admin-home .result-grid .card{min-height:120px;display:flex;flex-direction:column;justify-content:center}.staff-admin-home .result-grid .title{font-size:18px}

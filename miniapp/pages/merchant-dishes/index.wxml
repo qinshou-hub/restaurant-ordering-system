@@ -1,5 +1,10 @@
 <!-- 菜品、图片、OCR 与套餐管理：页面结构与事件绑定，行为实现见同目录 JS。 -->
-<view class="page">
+<view class="page staff-page staff-merchant-dishes {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+
+<view class="management-heading">
+  <view class="management-heading-copy"><view class="management-title">菜品管理</view><view class="management-subtitle">维护菜品信息与菜单展示状态</view></view>
+  <button class="add-button" type="primary" size="mini" disabled="{{loading || operatingId !== null}}" bindtap="openAddForm">＋ 新增菜品</button>
+</view>
 
 <!-- 统计 -->
 <view class="summary-card">
@@ -45,41 +50,35 @@
 <!-- 筛选 -->
 <view class="filter-card">
 
-  <picker
-    class="filter-item"
-    mode="selector"
-    range="{{categoryFilterOptions}}"
-    range-key="label"
-    value="{{categoryFilterIndex}}"
-    bindchange="changeCategoryFilter"
-  >
-    <view class="filter-value">
-      {{categoryFilterOptions[categoryFilterIndex].label}}
-      <text class="filter-arrow">
-        ▼
-      </text>
+  <view class="filter-item name-filter-item">
+    <view class="filter-label">菜品名称</view>
+    <view class="filter-combo name-filter-combo">
+      <view class="dish-search-icon"></view>
+      <input class="filter-input" value="{{nameFilterText}}" placeholder="输入菜品名称或关键词" placeholder-class="filter-placeholder" maxlength="100" bindinput="inputNameFilter" confirm-type="search" />
+      <button class="name-filter-clear" wx:if="{{nameFilterText}}" aria-label="清空菜品名称筛选" bindtap="clearNameFilter">×</button>
     </view>
-  </picker>
+  </view>
 
-  <picker
-    class="filter-item"
-    mode="selector"
-    range="{{statusFilterOptions}}"
-    range-key="label"
-    value="{{statusFilterIndex}}"
-    bindchange="changeStatusFilter"
-  >
-    <view class="filter-value">
-      {{statusFilterOptions[statusFilterIndex].label}}
-      <text class="filter-arrow">
-        ▼
-      </text>
+  <view class="filter-item">
+    <view class="filter-label">菜品分类</view>
+    <view class="filter-combo">
+      <input class="filter-input" value="{{categoryFilterText}}" placeholder="全部分类" placeholder-class="filter-placeholder" maxlength="48" bindinput="inputCategoryFilter" confirm-type="search" />
+      <picker class="filter-trigger" mode="selector" range="{{categoryFilterOptions}}" range-key="label" value="{{categoryFilterIndex}}" bindchange="changeCategoryFilter" aria-label="选择菜品分类"><view class="filter-trigger-inner"><view class="filter-chevron"></view></view></picker>
     </view>
-  </picker>
+  </view>
+
+  <view class="filter-item">
+    <view class="filter-label">上架状态</view>
+    <view class="filter-combo">
+      <input class="filter-input" value="{{statusFilterText}}" placeholder="全部状态" placeholder-class="filter-placeholder" maxlength="12" bindinput="inputStatusFilter" confirm-type="search" />
+      <picker class="filter-trigger" mode="selector" range="{{statusFilterOptions}}" range-key="label" value="{{statusFilterIndex}}" bindchange="changeStatusFilter" aria-label="选择上架状态"><view class="filter-trigger-inner"><view class="filter-chevron"></view></view></picker>
+    </view>
+  </view>
 
   <button
     class="clear-filter-button"
     size="mini"
+    disabled="{{categoryFilterIndex === 0 && statusFilterIndex === 0 && !categoryFilterText && !statusFilterText && !nameFilterText}}"
     bindtap="clearFilters"
   >
     重置
@@ -87,14 +86,7 @@
 
 </view>
 
-<!-- 新增 -->
-<button
-  class="add-button"
-  type="primary"
-  bindtap="openAddForm"
->
-  ＋ 新增菜品
-</button>
+<view class="dish-list-heading"><text>菜品列表</text><text class="dish-result-count">{{categoryFilterIndex !== 0 || statusFilterIndex !== 0 || categoryFilterText || statusFilterText || nameFilterText ? '筛选结果' : '共'}} {{visibleDishes.length}} 道菜品</text></view>
 
 <!-- 加载 -->
 <view
@@ -142,7 +134,7 @@
 >
 
   <view
-    class="dish-card"
+    class="dish-card {{item.status === 0 ? 'dish-offline' : ''}}"
     wx:for="{{visibleDishes}}"
     wx:key="id"
   >
@@ -150,12 +142,13 @@
     <view class="compact-cover-box">
       <image class="compact-cover-image" wx:if="{{item.displayImageUrl}}" src="{{item.displayImageUrl}}" mode="aspectFill" />
       <view class="compact-cover-placeholder" wx:else>暂无封面</view>
+      <view class="compact-type" wx:if="{{item.dishType === 'PACKAGE'}}">套餐</view>
       <view class="compact-status {{item.status === 1 ? 'status-up' : 'status-down'}}">{{item.statusName}}</view>
     </view>
 
     <view class="compact-name">{{item.name}}</view>
-    <view class="compact-price">¥{{item.priceText}}</view>
-    <view class="compact-category">{{item.categoryName || '未分类'}}</view>
+    <view class="dish-basics"><view class="compact-price">¥{{item.priceText}}</view><view class="compact-category">{{item.categoryName || '未分类'}}</view></view>
+    <view class="customer-note {{item.customerVisible ? 'customer-note-visible' : 'customer-note-hidden'}}"><view class="customer-dot"></view>{{item.customerVisible ? '顾客可见' : (item.categoryStatus === 0 ? '分类停用，顾客不可见' : '当前未向顾客展示')}}</view>
 
     <view class="dish-header">
 
@@ -261,7 +254,7 @@
         disabled="{{operatingId !== null}}"
         bindtap="openEditForm"
       >
-        修改
+        编辑菜品
       </button>
 
       <button
@@ -304,18 +297,24 @@
 >
 
   <view
-    class="form-panel"
+    class="form-panel dish-editor"
     catchtap="stopPropagation"
   >
 
-    <view class="form-title">
-      {{formTitle}}
+    <view class="editor-header">
+      <view class="editor-header-copy">
+        <view class="editor-eyebrow">{{editingId === null ? '创建新菜品' : '菜品信息维护'}}</view>
+        <view class="form-title">{{formTitle}}</view>
+        <view class="editor-subtitle">{{editingId === null ? '完善基本信息，让顾客更了解这道菜' : '更新菜品介绍、展示图片与套餐搭配'}}</view>
+      </view>
+      <button class="editor-close" aria-label="关闭菜品表单" disabled="{{submitting || formLoading || uploadingImages || imageOperation || packageSaving || ocrLoading}}" bindtap="closeForm">×</button>
     </view>
 
     <scroll-view
       class="form-scroll"
       scroll-y="true"
     >
+      <view class="editor-content">
 
       <view
         class="form-loading"
@@ -326,8 +325,9 @@
 
       <block wx:else>
 
+      <view class="editor-section editor-type-section">
       <view class="form-field">
-        <view class="field-label">商品类型</view>
+        <view class="field-label">商品类型<text class="editor-required">*</text></view>
         <picker
           mode="selector"
           range="{{dishTypeOptions}}"
@@ -337,146 +337,122 @@
         >
           <view class="field-picker">
             {{dishTypeOptions[dishTypeIndex].label}}
-            <text>▼</text>
+            <view class="editor-chevron"></view>
           </view>
         </picker>
         <view class="field-tip" wx:if="{{formData.dishType === 'PACKAGE'}}">
           套餐基本信息保存后默认为下架，配置完整后才能上架。
         </view>
+        <view class="field-tip" wx:else>普通菜品直接选购；套餐可配置供顾客选择的搭配。</view>
+      </view>
       </view>
 
+      <!-- OCR 只辅助填表，坐标叠层始终与原图同尺寸，不裁剪或拉伸图片。 -->
       <view class="form-field ocr-assist">
         <view class="ocr-assist-header">
-          <view>
-            <view class="field-label ocr-title">图片识别录入</view>
-            <view class="field-tip">选择菜品资料图片，点击原图上的识别文字即可填入表单；图片不会保存到菜品相册。</view>
+          <view class="ocr-heading-copy">
+            <view class="ocr-heading-title"><view class="ocr-heading-icon">文</view><view class="field-label ocr-title">图片识别录入</view></view>
           </view>
-          <button
-            class="ocr-select-button"
-            size="mini"
-            loading="{{ocrLoading}}"
-            disabled="{{ocrLoading}}"
-            bindtap="chooseOcrImage"
-          >{{ocrLoading ? '识别中' : '选择图片'}}</button>
+          <button class="ocr-select-button" size="mini" loading="{{ocrLoading}}" disabled="{{ocrLoading || submitting || formLoading}}" bindtap="chooseOcrImage">{{ocrLoading ? '识别中' : (ocrImagePath ? '更换图片' : '选择图片')}}</button>
         </view>
+        <view class="ocr-assist-description">点选图片中的文字，再选择要填入的菜品信息。</view>
+        <view class="ocr-steps"><view><text>1</text>选择图片</view><view><text>2</text>点选文字</view><view><text>3</text>填入表单</view></view>
 
-        <view class="ocr-image-card" wx:if="{{ocrImagePath}}">
+        <button class="ocr-upload-empty" wx:if="{{!ocrImagePath}}" disabled="{{submitting || formLoading}}" bindtap="chooseOcrImage">
+          <view class="ocr-upload-plus">＋</view>
+          <view class="ocr-upload-title">添加菜品资料图片</view>
+          <view class="ocr-upload-tip">拍照或从相册选择 · 单张不超过 5MB</view>
+        </button>
+
+        <view class="ocr-image-card" wx:else>
+          <view class="ocr-result-toolbar">
+            <view class="ocr-result-state {{ocrLoading ? 'ocr-state-loading' : (ocrScanCompleted ? '' : 'ocr-state-error')}}"><view class="ocr-state-dot"></view>{{ocrLoading ? '正在识别文字' : (ocrScanCompleted ? '识别完成' : '识别失败，请更换图片重试')}}</view>
+            <view class="ocr-result-count" wx:if="{{ocrScanCompleted}}">{{ocrBlocks.length + ocrFallbackBlocks.length}} 处文字</view>
+          </view>
           <view class="ocr-image-stage">
             <image class="ocr-preview-image" src="{{ocrImagePath}}" mode="widthFix" />
             <view class="ocr-image-dim"></view>
-            <view
-              wx:for="{{ocrBlocks}}"
-              wx:key="index"
-              class="ocr-region {{item.index == ocrSelectedBlockIndex ? 'ocr-region-selected' : ''}}"
-              style="{{item.overlayStyle}}"
-              data-block-index="{{item.index}}"
-              bindtap="selectOcrBlock"
-            >{{item.overlayText}}</view>
+            <view wx:for="{{ocrBlocks}}" wx:key="index" class="ocr-region {{item.index == ocrSelectedBlockIndex ? 'ocr-region-selected' : ''}}" style="{{item.overlayStyle}}" data-block-index="{{item.index}}" bindtap="selectOcrBlock">{{item.overlayText}}</view>
             <view class="ocr-scan-line" wx:if="{{ocrLoading}}"></view>
-            <view class="ocr-scan-status" wx:if="{{ocrLoading}}">正在扫描识别…</view>
-            <view class="ocr-scan-status ocr-scan-success" wx:elif="{{ocrScanCompleted}}">✓ 识别成功</view>
-            <view class="ocr-scan-status ocr-scan-error" wx:else>识别失败，请重新选择图片重试</view>
           </view>
+          <view class="ocr-stage-note" wx:if="{{ocrScanCompleted}}">{{ocrBlocks.length || ocrFallbackBlocks.length ? '点击文字框选中，再次点击可取消；完整内容可在下方预览。' : '没有识别到可用文字，请尝试更清晰的图片。'}}</view>
+
+          <view class="ocr-selection-empty" wx:if="{{!ocrSelectedText && ocrScanCompleted}}"><view>点选左侧文字框</view><text>选中的完整内容会显示在这里，再选择填入位置。再次点击已选框可取消。</text></view>
 
           <view class="ocr-selected-actions" wx:if="{{ocrSelectedText}}">
-            <view class="ocr-selected-label">已选文字：{{ocrSelectedText}}</view>
-            <view class="ocr-action-buttons">
-              <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="name" bindtap="fillOcrField">填入名称</text>
-              <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="description" bindtap="fillOcrField">填入简述</text>
-              <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="detailDescription" bindtap="fillOcrField">填入详细描述</text>
-              <text
-                wx:if="{{ocrSelectedCategoryIndex >= 0}}"
-                data-block-index="{{ocrSelectedBlockIndex}}"
-                data-field="category"
-                bindtap="fillOcrField"
-              >匹配分类</text>
+            <view class="ocr-selection-heading"><view>已选文字</view><text>{{ocrSelectedText.length}} 个字符</text></view>
+            <scroll-view class="ocr-selected-preview {{ocrSelectedText.length > 36 ? 'ocr-preview-long' : ''}}" scroll-y><view class="ocr-selected-text">{{ocrSelectedText}}</view></scroll-view>
+            <view class="ocr-fill-label">选择填入位置</view>
+            <view class="ocr-action-buttons {{ocrSelectedCategoryIndex >= 0 ? 'ocr-actions-four' : ''}}">
+              <button data-block-index="{{ocrSelectedBlockIndex}}" data-field="name" disabled="{{submitting || ocrLoading}}" bindtap="fillOcrField">填入名称</button>
+              <button data-block-index="{{ocrSelectedBlockIndex}}" data-field="description" disabled="{{submitting || ocrLoading}}" bindtap="fillOcrField">填入简述</button>
+              <button class="{{ocrSelectedCategoryIndex >= 0 ? '' : 'ocr-fill-wide'}}" data-block-index="{{ocrSelectedBlockIndex}}" data-field="detailDescription" disabled="{{submitting || ocrLoading}}" bindtap="fillOcrField">填入详细描述</button>
+              <button wx:if="{{ocrSelectedCategoryIndex >= 0}}" data-block-index="{{ocrSelectedBlockIndex}}" data-field="category" disabled="{{submitting || ocrLoading}}" bindtap="fillOcrField">匹配分类</button>
             </view>
           </view>
 
           <view class="ocr-fallback-list" wx:if="{{ocrFallbackBlocks.length > 0}}">
-            <view class="ocr-fallback-title">以下文字没有可用的位置坐标，可从列表中选择</view>
-            <view
-              wx:for="{{ocrFallbackBlocks}}"
-              wx:key="index"
-              class="ocr-fallback-item {{item.index == ocrSelectedBlockIndex ? 'ocr-fallback-selected' : ''}}"
-              data-block-index="{{item.index}}"
-              bindtap="selectOcrBlock"
-            >{{item.overlayText}}</view>
+            <view class="ocr-fallback-title">其他识别文字<text>{{ocrFallbackBlocks.length}} 处</text></view>
+            <view class="ocr-fallback-tip">以下内容无法在图片中定位，可直接点选。</view>
+            <view wx:for="{{ocrFallbackBlocks}}" wx:key="index" class="ocr-fallback-item {{item.index == ocrSelectedBlockIndex ? 'ocr-fallback-selected' : ''}}" data-block-index="{{item.index}}" bindtap="selectOcrBlock">{{item.overlayText}}</view>
           </view>
           <view class="ocr-result-footer">
-            <text wx:if="{{ocrScanCompleted && !ocrBlocks.length && !ocrFallbackBlocks.length}}">没有可用的识别文字</text>
-            <text class="ocr-zoom-open" wx:if="{{ocrScanCompleted}}" bindtap="openOcrZoom">放大选字</text>
-            <text class="ocr-clear" bindtap="clearOcrBlocks">清除图片与识别结果</text>
+            <button class="ocr-zoom-open" wx:if="{{ocrScanCompleted}}" disabled="{{submitting}}" bindtap="openOcrZoom"><view class="ocr-zoom-symbol"></view><view>放大选字</view></button>
+            <button class="ocr-clear" disabled="{{submitting}}" bindtap="clearOcrBlocks">清除图片与结果</button>
           </view>
         </view>
+        <view class="ocr-privacy-note">图片仅用于文字识别，不会保存到菜品相册。</view>
       </view>
 
       <view class="ocr-zoom-mask" wx:if="{{ocrZoomVisible}}">
         <view class="ocr-zoom-header">
-          <text class="ocr-zoom-title">放大选字</text>
+          <view class="ocr-zoom-heading"><view class="ocr-zoom-title">放大选字</view><view class="ocr-zoom-subtitle">再次点击已选文字框可取消</view></view>
           <view class="ocr-zoom-controls">
-            <text data-delta="-0.2" bindtap="changeOcrZoom">－</text>
-            <text class="ocr-zoom-scale">{{ocrZoomScaleText}}</text>
-            <text data-delta="0.2" bindtap="changeOcrZoom">＋</text>
+            <button data-delta="-0.2" aria-label="缩小图片" bindtap="changeOcrZoom">−</button>
+            <view class="ocr-zoom-scale">{{ocrZoomScaleText}}</view>
+            <button data-delta="0.2" aria-label="放大图片" bindtap="changeOcrZoom">＋</button>
           </view>
-          <text class="ocr-zoom-close" bindtap="closeOcrZoom">完成</text>
+          <button class="ocr-zoom-close" bindtap="closeOcrZoom">完成</button>
         </view>
-        <scroll-view
-          class="ocr-zoom-scroll"
-          scroll-x="true"
-          scroll-y="true"
-          enhanced="true"
-          show-scrollbar="true"
-          style="height:{{ocrZoomHeight}}px;"
-        >
+        <view class="ocr-zoom-body">
+        <scroll-view class="ocr-zoom-scroll" scroll-x="true" scroll-y="true" enhanced="true" show-scrollbar="true">
           <view class="ocr-zoom-stage" style="width:{{ocrZoomWidth}}px;">
             <image class="ocr-preview-image" src="{{ocrImagePath}}" mode="widthFix" />
             <view class="ocr-image-dim"></view>
-            <view
-              wx:for="{{ocrBlocks}}"
-              wx:key="index"
-              class="ocr-region {{item.index == ocrSelectedBlockIndex ? 'ocr-region-selected' : ''}}"
-              style="{{item.overlayStyle}};font-size:{{ocrZoomFontSize}}px;"
-              data-block-index="{{item.index}}"
-              bindtap="selectOcrBlock"
-            >{{item.overlayText}}</view>
+            <view wx:for="{{ocrBlocks}}" wx:key="index" class="ocr-region {{item.index == ocrSelectedBlockIndex ? 'ocr-region-selected' : ''}}" style="{{item.overlayStyle}};font-size:{{ocrZoomFontSize}}px;" data-block-index="{{item.index}}" bindtap="selectOcrBlock">{{item.overlayText}}</view>
           </view>
           <view class="ocr-zoom-fallback" wx:if="{{ocrFallbackBlocks.length > 0}}">
-            <view class="ocr-fallback-title">无坐标文字，点选后仍可填入</view>
-            <view
-              wx:for="{{ocrFallbackBlocks}}"
-              wx:key="index"
-              class="ocr-fallback-item {{item.index == ocrSelectedBlockIndex ? 'ocr-fallback-selected' : ''}}"
-              data-block-index="{{item.index}}"
-              bindtap="selectOcrBlock"
-            >{{item.text}}</view>
+            <view class="ocr-fallback-title">其他识别文字</view>
+            <view class="ocr-fallback-tip">点击下方内容，也可选择填入。</view>
+            <view wx:for="{{ocrFallbackBlocks}}" wx:key="index" class="ocr-fallback-item {{item.index == ocrSelectedBlockIndex ? 'ocr-fallback-selected' : ''}}" data-block-index="{{item.index}}" bindtap="selectOcrBlock">{{item.text}}</view>
           </view>
         </scroll-view>
         <view class="ocr-zoom-footer" wx:if="{{ocrSelectedText}}">
-          <view class="ocr-selected-label">已选：{{ocrSelectedText}}</view>
-          <view class="ocr-action-buttons">
-            <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="name" bindtap="fillOcrField">填入名称</text>
-            <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="description" bindtap="fillOcrField">填入简述</text>
-            <text data-block-index="{{ocrSelectedBlockIndex}}" data-field="detailDescription" bindtap="fillOcrField">填入详细描述</text>
-            <text
-              wx:if="{{ocrSelectedCategoryIndex >= 0}}"
-              data-block-index="{{ocrSelectedBlockIndex}}"
-              data-field="category"
-              bindtap="fillOcrField"
-            >匹配分类</text>
+          <view class="ocr-selection-heading"><view>已选文字</view><text>{{ocrSelectedText.length}} 个字符</text></view>
+          <scroll-view class="ocr-selected-preview {{ocrSelectedText.length > 36 ? 'ocr-preview-long' : ''}}" scroll-y><view class="ocr-selected-text">{{ocrSelectedText}}</view></scroll-view>
+          <view class="ocr-action-buttons {{ocrSelectedCategoryIndex >= 0 ? 'ocr-actions-four' : ''}}">
+            <button data-block-index="{{ocrSelectedBlockIndex}}" data-field="name" disabled="{{submitting || ocrLoading}}" bindtap="fillOcrField">填入名称</button>
+            <button data-block-index="{{ocrSelectedBlockIndex}}" data-field="description" disabled="{{submitting || ocrLoading}}" bindtap="fillOcrField">填入简述</button>
+            <button class="{{ocrSelectedCategoryIndex >= 0 ? '' : 'ocr-fill-wide'}}" data-block-index="{{ocrSelectedBlockIndex}}" data-field="detailDescription" disabled="{{submitting || ocrLoading}}" bindtap="fillOcrField">填入详细描述</button>
+            <button wx:if="{{ocrSelectedCategoryIndex >= 0}}" data-block-index="{{ocrSelectedBlockIndex}}" data-field="category" disabled="{{submitting || ocrLoading}}" bindtap="fillOcrField">匹配分类</button>
           </view>
         </view>
-        <view class="ocr-zoom-hint" wx:else>可用上方 ＋ / － 放大缩小，拖动图片后点选文字框</view>
+        <view class="ocr-zoom-hint" wx:else>使用 ＋ / − 调整大小，点选文字后选择填入位置。</view>
+        </view>
       </view>
 
-      <view class="form-field">
+      <view class="editor-section">
+      <view class="editor-section-heading"><view class="editor-section-title">基本信息</view><text class="editor-section-hint">* 为必填项</text></view>
+      <view class="editor-basic-grid">
+      <view class="form-field editor-name-field">
 
         <view class="field-label">
-          菜品名称
+          菜品名称<text class="editor-required">*</text>
         </view>
 
         <input
           class="field-input"
+          placeholder-class="editor-placeholder"
           placeholder="例如：宫保鸡丁"
           maxlength="100"
           value="{{formData.name}}"
@@ -488,11 +464,12 @@
       <view class="form-field">
 
         <view class="field-label">
-          价格
+          价格（元）<text class="editor-required">*</text>
         </view>
 
         <input
           class="field-input"
+          placeholder-class="editor-placeholder"
           type="digit"
           placeholder="例如：28.00"
           value="{{formData.price}}"
@@ -504,7 +481,7 @@
       <view class="form-field">
 
         <view class="field-label">
-          所属分类
+          所属分类<text class="editor-required">*</text>
         </view>
 
         <picker
@@ -517,23 +494,28 @@
 
           <view class="field-picker">
             {{categories[formCategoryIndex].pickerLabel}}
-            <text>
-              ▼
-            </text>
+            <view class="editor-chevron"></view>
           </view>
 
         </picker>
 
       </view>
 
+      </view>
+      </view>
+
+      <view class="editor-section">
+      <view class="editor-section-heading"><view class="editor-section-title">菜品介绍</view><text class="editor-section-hint">选填</text></view>
+      <view class="editor-description-grid">
       <view class="form-field">
 
         <view class="field-label">
-          菜品描述
+          菜品简述
         </view>
 
         <textarea
           class="field-textarea"
+          placeholder-class="editor-placeholder"
           placeholder="例如：微辣，鸡肉鲜嫩"
           maxlength="500"
           value="{{formData.description}}"
@@ -543,6 +525,7 @@
         <view class="field-count">
           {{formData.description.length}} / 500
         </view>
+        <view class="field-tip">展示在菜单列表中，建议简短介绍口味与特点。</view>
 
       </view>
 
@@ -554,6 +537,7 @@
 
         <textarea
           class="field-textarea detail-textarea"
+          placeholder-class="editor-placeholder"
           placeholder="可填写食材、口味、分量等详细说明，支持换行"
           maxlength="10000"
           value="{{formData.detailDescription}}"
@@ -566,7 +550,10 @@
 
       </view>
 
-      <view class="form-field package-manager" wx:if="{{formData.dishType === 'PACKAGE'}}">
+      </view>
+      </view>
+
+      <view class="form-field package-manager editor-section" wx:if="{{formData.dishType === 'PACKAGE'}}">
         <view class="package-header">
           <view>
             <view class="field-label package-title">套餐配置</view>
@@ -582,7 +569,7 @@
         <view class="package-group" wx:for="{{packageGroups}}" wx:key="sortOrder" wx:for-item="group" wx:for-index="groupIndex">
           <view class="package-group-header">
             <input class="package-group-name" placeholder="分组名称，例如：主食" maxlength="100" value="{{group.name}}" data-group-index="{{groupIndex}}" bindinput="inputPackageGroupName" />
-            <switch checked="{{group.status === 1}}" color="#07c160" data-group-index="{{groupIndex}}" bindchange="togglePackageGroup" />
+            <switch checked="{{group.status === 1}}" color="#1677ff" data-group-index="{{groupIndex}}" bindchange="togglePackageGroup" />
           </view>
 
           <view class="package-required-row">
@@ -619,7 +606,7 @@
             <view class="package-option-price-row">
               <text>加价 ¥</text>
               <input class="package-price-input" type="digit" value="{{option.additionalPrice}}" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindinput="inputPackageOptionPrice" />
-              <switch checked="{{option.status === 1}}" color="#07c160" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindchange="togglePackageOption" />
+              <switch checked="{{option.status === 1}}" color="#1677ff" data-group-index="{{groupIndex}}" data-option-index="{{optionIndex}}" bindchange="togglePackageOption" />
             </view>
 
             <view class="package-option-actions">
@@ -635,7 +622,7 @@
         <view class="field-tip">按住菜品卡片右上角的六点标识，拖到另一张卡片后松开即可调整顺序。“移除”将在整体保存后永久删除套餐配置，历史订单快照不受影响。</view>
       </view>
 
-      <view class="form-field image-manager">
+      <view class="form-field image-manager editor-section">
 
         <view class="image-manager-header">
           <view class="field-label image-manager-label">
@@ -648,7 +635,7 @@
         </view>
 
         <view class="image-cover-tip">
-          第一张图片将作为菜单封面，其余图片仅在菜品详情页展示。
+          建议上传清晰的横向图片。第一张作为菜单封面，其余在详情页展示，最多 6 张。
         </view>
 
         <view
@@ -820,8 +807,11 @@
 
       </block>
 
+      </view>
     </scroll-view>
 
+    <view class="editor-footer">
+    <view class="editor-save-hint">保存前，请核对菜品名称、价格与所属分类</view>
     <view class="form-actions">
 
       <button
@@ -845,9 +835,10 @@
           ? '上传图片中……'
           : (submitting
             ? '保存中……'
-            : '保存'))}}
+            : (packageSaving ? '保存套餐中……' : (editingId === null ? '创建菜品' : '保存修改'))))}}
       </button>
 
+    </view>
     </view>
 
   </view>

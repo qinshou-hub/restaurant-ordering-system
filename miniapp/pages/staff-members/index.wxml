@@ -1,0 +1,15 @@
+<view class="role-page {{staffWide ? 'wide' : ''}}"><view class="ui-page-heading"><view class="ui-page-title">员工与岗位</view><view class="ui-page-subtitle">{{user.restaurantName || '本餐厅'}} · {{user.staffRoleName || '正在验证'}} · 让每个岗位各司其职</view></view>
+  <view class="ui-note"><view class="ui-note-title">分级授权，保留操作记录</view><view>先由平台管理员分配餐厅，再在此任命岗位；不能调整自己、同级或上级，店长交接由平台管理员办理。单次最多显示200名员工。</view></view>
+  <view class="role-error" wx:if="{{error}}">{{error}}</view>
+  <view class="role-edit" wx:if="{{editing}}"><view class="role-card-head"><view><view class="ui-editor-eyebrow">岗位与操作授权</view><view class="role-title">调整 {{editing.nickname}}</view><view class="role-muted">员工 #{{editing.id}} · 修改立即影响后续操作</view></view><button class="ui-editor-close" bindtap="cancel" disabled="{{busy}}" aria-label="关闭员工编辑">×</button></view>
+    <view class="role-form-label">员工岗位</view>
+    <picker range="{{roleNames}}" value="{{roleIndex}}" bindchange="role" disabled="{{busy}}"><view class="role-field">{{roleNames[roleIndex]}} ›</view></picker>
+    <view class="role-check"><text>员工启用</text><switch checked="{{enabled}}" bindchange="enabled" disabled="{{busy}}"/></view>
+    <view class="role-check" wx:if="{{roles[roleIndex] === 'CASHIER'}}"><text>允许前台管理后厨、服务员</text><switch checked="{{delegated}}" bindchange="delegated" disabled="{{busy || user.staffRole !== 'OWNER'}}"/></view>
+    <view class="role-form-label">调整原因<text class="ui-required">*</text></view><textarea class="role-field role-reason" value="{{reason}}" maxlength="200" bindinput="reason" placeholder="填写任命、调岗或停用原因，便于后续核对" disabled="{{busy}}"/><view class="role-muted">{{reason.length}} / 200</view>
+    <view class="role-buttons"><button bindtap="cancel" disabled="{{busy}}">取消</button><button class="role-primary" bindtap="save" disabled="{{busy}}" loading="{{busy}}">确认保存</button></view>
+  </view>
+  <view class="role-section-heading"><text>本店员工</text><text class="role-muted">共 {{items.length}} 人</text></view>
+  <view class="role-grid role-members-grid"><view class="role-card role-member-card" wx:for="{{items}}" wx:key="id"><view class="role-member-name">{{item.nickname || '未设置昵称'}}</view><view class="role-muted">员工 #{{item.id}}</view><view class="role-status {{item.enabled ? '' : 'off'}}">{{item.enabled ? '已启用' : '已停用'}}</view><view>{{item.staffRoleName}}</view><view class="role-muted" wx:if="{{item.delegated}}">已授权管理后厨和服务员</view><view class="role-card-actions"><button data-id="{{item.id}}" bindtap="edit" disabled="{{busy || !item.editable}}">{{item.editable ? '调整岗位' : '不可调整'}}</button></view></view></view>
+  <view class="ui-empty" wx:if="{{user && !items.length && !error}}"><view class="ui-empty-symbol">员</view><view class="ui-empty-title">暂无可显示的员工</view><view>请先由平台管理员将员工账号分配到本餐厅。</view></view>
+</view>

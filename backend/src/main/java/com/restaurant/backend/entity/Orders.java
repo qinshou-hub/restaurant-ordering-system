@@ -14,8 +14,8 @@ import lombok.Setter;
     uniqueConstraints =
         @UniqueConstraint(
             name = "uk_orders_user_client_request",
-            columnNames = {"user_id", "client_request_id"}))
-public class Orders {
+            columnNames = {"restaurant_id", "user_id", "client_request_id"}))
+public class Orders extends com.restaurant.backend.restaurant.RestaurantOwned {
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -21,6 +21,10 @@ function saveLoginData(loginData) {
     });
   }
 
+  const previousUser = wx.getStorageSync(USER_KEY);
+  if (previousUser && (!loginData.user || previousUser.id !== loginData.user.id || previousUser.role!==loginData.user.role || previousUser.restaurantId!==loginData.user.restaurantId)) {
+    ['restaurantSharedCart','clearMenuCart','checkoutData','pendingOrderRequest','diningContext'].forEach(k=>wx.removeStorageSync(k));
+  }
   wx.setStorageSync(TOKEN_KEY, loginData.token);
 
   wx.setStorageSync(USER_KEY, loginData.user || null);
@@ -32,6 +36,10 @@ function saveLoginData(loginData) {
  * 保存 /api/users/me 返回的用户。
  */
 function saveCurrentUser(user) {
+  const previous=wx.getStorageSync(USER_KEY);
+  if(previous && user && (previous.id!==user.id || previous.role!==user.role || previous.restaurantId!==user.restaurantId)){
+    ['restaurantSharedCart','checkoutData','pendingOrderRequest','clearMenuCart','diningContext'].forEach(k=>wx.removeStorageSync(k));
+  }
   wx.setStorageSync(USER_KEY, user || null);
 
   return user;
@@ -77,7 +85,16 @@ function mockLogin() {
  * 商家模拟登录。
  */
 function mockMerchantLogin() {
-  return mockLoginByUser('miniapp_mock_merchant_001', '小程序测试商家');
+  return mockStaffLogin('OWNER');
+}
+
+function mockFastfoodOwnerLogin() {
+  if (!config.DEV_MODE) return Promise.reject({ message: '模拟登录仅供开发环境使用', statusCode: 403 });
+  return requestUtil.request({url:'/api/users/mock-fastfood-owner',method:'POST',needAuth:false}).then(saveLoginData);
+}
+function mockStaffLogin(role) {
+  if(!config.DEV_MODE || !['OWNER','MANAGER','CASHIER','KITCHEN','WAITER'].includes(role))return Promise.reject({message:'模拟岗位登录仅供开发环境使用',statusCode:403});
+  return requestUtil.request({url:'/api/users/mock-staff/'+role,method:'POST',needAuth:false}).then(saveLoginData);
 }
 
 /**
@@ -149,8 +166,19 @@ function getCurrentUser() {
 function getMerchantUser() {
   return getCurrentUser().then(function (user) {
     const role = Number(user && user.role);
-    if (role !== 1 && role !== 2) {
+    if (role !== 1) {
       return Promise.reject({ message: '当前账号没有商家权限', statusCode: 403 });
+    }
+    if (!user.restaurantId) return Promise.reject({message:'商家尚未分配餐厅，请联系管理员',statusCode:403});
+    return user;
+  });
+}
+
+/** 管理页面每次进入均向后端验证，不能依赖本地保存的角色。 */
+function getAdminUser() {
+  return getCurrentUser().then(function (user) {
+    if (Number(user && user.role) !== 2) {
+      return Promise.reject({ message: '仅管理员可以使用平台管理', statusCode: 403 });
     }
     return user;
   });
@@ -221,16 +249,22 @@ function getLocalUser() {
  * 清除登录状态。
  */
 function clearLogin() {
+  wx.removeStorageSync('diningContext');
+  wx.removeStorageSync('restaurantSharedCart');
+  wx.removeStorageSync('clearMenuCart');
   wx.removeStorageSync(TOKEN_KEY);
 
   wx.removeStorageSync(USER_KEY);
 }
 
 module.exports = {
+  mockStaffLogin: mockStaffLogin,
+  getAdminUser: getAdminUser,
   getMerchantUser: getMerchantUser,
   mockLogin: mockLogin,
   mockCustomerLogin: mockCustomerLogin,
   mockMerchantLogin: mockMerchantLogin,
+  mockFastfoodOwnerLogin: mockFastfoodOwnerLogin,
 
   wxLogin: wxLogin,
   ensureLogin: ensureLogin,

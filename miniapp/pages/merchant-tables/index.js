@@ -1,3 +1,4 @@
+const staffLayout = require('../../utils/staff-layout');
 /** 餐桌管理：编号维护、启停及列表刷新。 */
 const logger = require('../../utils/logger');
 
@@ -6,7 +7,61 @@ const auth = require('../../utils/auth');
 const tableApi = require('../../utils/table');
 
 Page({
+  onUnload: function () { this.closeCode(); },
+  closeCode: function () {
+    this._codeSeq = (this._codeSeq || 0) + 1;
+    const file = this.data.codeFile;
+    this.setData({codeVisible:false, codeFile:'', codeLoadingId:null, codeSaving:false});
+    if(file) wx.getFileSystemManager().unlink({filePath:file, fail:function(){}});
+  },
+  showCode: function (event) {
+    if(this.data.codeLoadingId !== null || this.data.codeVisible) return;
+    const id=Number(event.currentTarget.dataset.id);
+    const seq=this._codeSeq=(this._codeSeq || 0)+1;
+    this.setData({codeLoadingId:id});
+    tableApi.generateCode(id).then(result=>{
+      if(this._codeSeq!==seq) return;
+      if(!result || !result.imageBase64) throw new Error('未收到有效餐桌码');
+      const file=wx.env.USER_DATA_PATH+'/table-code-'+id+'-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.png';
+      return new Promise((resolve,reject)=>wx.getFileSystemManager().writeFile({
+        filePath:file,data:result.imageBase64,encoding:'base64',
+        success:()=>{
+          if(this._codeSeq!==seq) {
+            wx.getFileSystemManager().unlink({filePath:file,fail:function(){}});
+          } else this.setData({codeVisible:true,codeFile:file,codeLabel:result.tableCode,codeVersion:result.version});
+          resolve();
+        },fail:()=>reject(new Error('餐桌码图片保存失败，请检查设备空间'))
+      }));
+    }).catch(error=>{
+      if(this._codeSeq===seq) wx.showToast({title:error.message || '生成失败，请重试',icon:'none',duration:3500});
+    }).finally(()=>{if(this._codeSeq===seq)this.setData({codeLoadingId:null});});
+  },
+  previewCode: function () {
+    if(this.data.codeFile) wx.previewImage({current:this.data.codeFile,urls:[this.data.codeFile]});
+  },
+  saveCode: function () {
+    if(!this.data.codeFile || this.data.codeSaving) return;
+    const seq=this._codeSeq;
+    this.setData({codeSaving:true});
+    wx.saveImageToPhotosAlbum({filePath:this.data.codeFile,
+      success:()=>{if(this._codeSeq===seq)wx.showToast({title:'已保存到相册',icon:'success'});},
+      fail:error=>{
+        if(this._codeSeq!==seq)return;
+        const denied=/auth|deny|denied/i.test(error.errMsg || '');
+        wx.showModal({title:denied?'需要相册权限':'未保存图片',
+          content:denied?'请在设置中允许保存图片到相册，然后重试。':'图片保存失败或已取消，请重试。',
+          showCancel:denied,confirmText:denied?'去设置':'知道了',
+          success:r=>{if(denied && r.confirm && this._codeSeq===seq)wx.openSetting({});}});
+      },complete:()=>{if(this._codeSeq===seq)this.setData({codeSaving:false});}
+    });
+  },
+  onLoad: function () { staffLayout.update(this); },
+  onResize: function (event) { staffLayout.resize(this, event); },
   data: {
+    codeVisible:false, codeFile:'', codeLoadingId:null, codeSaving:false, codeLabel:'', codeVersion:'',
+    staffUnit: 0.5,
+    staffWide: false,
+    staffColumns: 2,
     loading: false,
     errorMessage: '',
 
@@ -135,6 +190,7 @@ Page({
 
       return Object.assign({}, table, {
         status: status,
+        createDateText: formatTableDate(table.createTime),
 
         statusName: table.statusName || (status === 1 ? '启用' : '停用')
       });
@@ -501,3 +557,9 @@ Page({
     this.checkMerchantAndLoad();
   }
 });
+
+function formatTableDate(value) {
+  // 保留后端业务日期，避免解析时间时产生时区偏移。
+  const match = typeof value === 'string' && value.match(/^\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : '日期未知';
+}

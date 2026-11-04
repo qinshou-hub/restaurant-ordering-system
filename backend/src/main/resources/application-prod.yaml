@@ -22,6 +22,7 @@ wechat:
   miniapp:
     app-id: ${WECHAT_MINIAPP_APP_ID}
     app-secret: ${WECHAT_MINIAPP_APP_SECRET}
+    code-version: ${WECHAT_MINIAPP_CODE_VERSION:release}
 
 restaurant:
   storage:

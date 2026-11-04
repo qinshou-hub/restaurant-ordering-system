@@ -19,8 +19,14 @@ function getHomeUrl(user) {
     return '/pages/menu/index';
   }
 
-  if (role === ROLE_MERCHANT || role === ROLE_ADMIN) {
-    return '/pages/merchant-home/index';
+  if (role === ROLE_ADMIN) {
+    return '/pages/admin-home/index';
+  }
+
+  if (role === ROLE_MERCHANT) {
+    if(user.staffRole==='KITCHEN')return '/pages/staff-kitchen/index';
+    if(user.staffRole===null || ['CASHIER','WAITER'].includes(user.staffRole))return '/pages/staff-home/index';
+    return user.restaurantOrderMode === 1 ? '/pages/merchant-pickup-home/index' : user.restaurantOrderMode === 0 ? '/pages/merchant-dining-home/index' : '/pages/merchant-home/index';
   }
 
   return '';
@@ -55,10 +61,11 @@ function routeByUser(user) {
   });
 
   if (role === ROLE_CUSTOMER) {
+    if(require('./table-scan').pending()) return relaunchToRoleHome('/pages/dining/index');
     return switchToCustomerMenu();
   }
 
-  return relaunchToMerchantHome();
+  return relaunchToRoleHome(url);
 }
 
 /**
@@ -87,23 +94,23 @@ function switchToCustomerMenu() {
 }
 
 /**
- * 商家或管理员进入工作台。
+ * 商家与平台管理员分别进入独立首页，清除原页面栈。
  */
-function relaunchToMerchantHome() {
+function relaunchToRoleHome(url) {
   return new Promise(function (resolve, reject) {
     wx.reLaunch({
-      url: '/pages/merchant-home/index',
+      url: url,
 
       success: function () {
-        resolve('/pages/merchant-home/index');
+        resolve(url);
       },
 
       fail: function (error) {
-        logger.error('[商家工作台跳转失败]', error);
+        logger.error('[角色首页跳转失败]', error);
 
         reject({
-          code: 'MERCHANT_ROUTE_FAILED',
-          message: '进入商家工作台失败',
+          code: 'ROLE_ROUTE_FAILED',
+          message: '进入对应角色首页失败',
           data: error
         });
       }

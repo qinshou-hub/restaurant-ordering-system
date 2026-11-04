@@ -64,7 +64,7 @@ function normalizeBlocks(blocks, imageSize, categories) {
             top +
             '%;width:' +
             Math.min(100 - left, (width / imageSize.width) * 100) +
-            '%;min-height:' +
+            '%;height:' +
             Math.min(100 - top, (height / imageSize.height) * 100) +
             '%;'
           : ''

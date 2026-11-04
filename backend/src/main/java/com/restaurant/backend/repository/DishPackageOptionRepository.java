@@ -15,7 +15,7 @@ public interface DishPackageOptionRepository extends JpaRepository<DishPackageOp
             join fetch option.group packageGroup
             join fetch option.optionDish optionDish
             join fetch optionDish.category optionCategory
-            where packageGroup.id in :groupIds
+            where packageGroup.packageDish.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and optionDish.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and packageGroup.id in :groupIds
               and option.status = 1
               and optionDish.status = 1
               and optionDish.dishType = com.restaurant.backend.common.DishType.NORMAL
@@ -34,7 +34,7 @@ public interface DishPackageOptionRepository extends JpaRepository<DishPackageOp
             from DishPackageOption option
             join fetch option.group packageGroup
             join fetch option.optionDish optionDish
-            where packageGroup.id in :groupIds
+            where packageGroup.packageDish.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and optionDish.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and packageGroup.id in :groupIds
             order by packageGroup.sortOrder asc,
                      packageGroup.id asc,
                      option.sortOrder asc,

@@ -6,7 +6,7 @@
         <view class="selector-title">{{dish.name || text.selectPackage}}</view>
         <view class="selector-tip">{{text.selectTip}}</view>
       </view>
-      <view class="selector-close" bindtap="close">x</view>
+      <view class="selector-close" bindtap="close" aria-label="关闭套餐选择">×</view>
     </view>
     <view class="selector-state" wx:if="{{loading}}">{{text.loading}}</view>
     <view class="selector-state selector-error" wx:elif="{{errorMessage}}">
@@ -21,8 +21,10 @@
         </view>
         <view class="option-grid">
           <view class="option {{option.selectedQuantity > 0 ? 'option-selected' : ''}}" wx:for="{{item.options}}" wx:for-item="option" wx:key="id" wx:for-index="optionIndex" data-group-index="{{groupIndex}}" data-option-id="{{option.id}}" bindtap="selectOption">
-            <image class="option-image" wx:if="{{option.displayImageUrl}}" src="{{option.displayImageUrl}}" mode="aspectFill" />
-            <view class="option-image option-placeholder" wx:else>{{text.noImage}}</view>
+            <view class="option-image-box">
+              <image class="option-image" wx:if="{{option.displayImageUrl}}" src="{{option.displayImageUrl}}" mode="aspectFill" />
+              <view class="option-image option-placeholder" wx:else>{{text.noImage}}</view>
+            </view>
             <view class="option-name">{{option.dishName}}</view>
             <view class="option-bottom">
               <view class="option-price">+{{option.additionalPrice || 0}}{{text.yuan}}</view>

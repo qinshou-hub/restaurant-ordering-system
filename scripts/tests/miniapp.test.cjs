@@ -138,13 +138,43 @@ test('分类名称按显示宽度处理，保留合法换行', () => {
   assert.equal(names.hasValidManualLines('川菜\n'), false);
 });
 
-test('商家身份检查接受经营者并拒绝顾客', async () => {
+test('商家身份检查只接受商家，拒绝顾客与平台管理员', async () => {
   const r = runtime();
   const auth = r.load('utils/auth.js');
   const denied = auth.getMerchantUser();
   r.requests[0].success({ statusCode: 200, data: { code: 200, data: { id: 1, role: 0 } } });
   await assert.rejects(denied, (error) => error.statusCode === 403);
   const allowed = auth.getMerchantUser();
-  r.requests[1].success({ statusCode: 200, data: { code: 200, data: { id: 1, role: 1 } } });
+  r.requests[1].success({ statusCode: 200, data: { code: 200, data: { id: 1, role: 1, restaurantId: 1 } } });
   assert.equal((await allowed).role, 1);
+  const adminDenied = auth.getMerchantUser();
+  r.requests[2].success({ statusCode: 200, data: { code: 200, data: { id: 15, role: 2 } } });
+  await assert.rejects(adminDenied, (error) => error.statusCode === 403);
+});
+
+test('三种角色分别进入独立首页，管理员跳转不经过商家工作台', async () => {
+  const routes = [];
+  const mod = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'utils/role-router.js'), 'utf8'), {
+    module: mod,
+    require: () => ({ log() {}, error() {}, pending() { return null; } }),
+    wx: {
+      reLaunch(options) {
+        routes.push(options.url);
+        options.success();
+      },
+      switchTab(options) {
+        routes.push(options.url);
+        options.success();
+      }
+    }
+  });
+  const router = mod.exports;
+  for (const role of [0, 1, 2]) await router.routeByUser({ id: 15, role });
+  assert.deepEqual(routes, [
+    '/pages/menu/index',
+    '/pages/merchant-home/index',
+    '/pages/admin-home/index'
+  ]);
+  assert.equal(router.getHomeUrl({ role: 999 }), '');
 });

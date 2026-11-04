@@ -1,5 +1,5 @@
 <!-- 菜品详情：页面结构与事件绑定，行为实现见同目录 JS。 -->
-<view class="page">
+<view class="page customer-page">
 
   <view class="state-box" wx:if="{{loading}}">
     正在加载菜品详情……
@@ -24,7 +24,7 @@
       wx:if="{{images.length > 0}}"
       indicator-dots="{{images.length > 1}}"
       indicator-color="rgba(255, 255, 255, 0.55)"
-      indicator-active-color="#07c160"
+      indicator-active-color="#1677ff"
       circular="{{images.length > 1}}"
     >
       <swiper-item wx:for="{{images}}" wx:key="id">
@@ -46,6 +46,7 @@
     </view>
 
     <view class="dish-card">
+      <view class="detail-type">{{dish.dishType === 'PACKAGE' ? '自选套餐 · 按喜好搭配' : '菜品详情'}}</view>
       <view class="price-row">
         <text class="price">
           ¥{{dish.price}}

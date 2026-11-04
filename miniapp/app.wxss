@@ -1,3 +1,4 @@
+@import "styles/ui-polish.wxss";
 /* 全局界面：布局、状态和交互样式。 */
 page {
   background: #f5f6f8;

@@ -1,0 +1,32 @@
+<view class="waiter-menu">
+  <view class="table-banner"><view><view class="banner-title">正在为 {{tableCode || '餐桌'}} 代点</view><view class="banner-sub">{{tableName}} · 账单 #{{billId}} · 提交后等待核对，不在此付款</view></view><button size="mini" bindtap="back" disabled="{{busy}}">返回桌台</button></view>
+  <view class="error" wx:if="{{error}}">{{error}}</view>
+  <view class="loading" wx:if="{{loading}}">正在核对餐桌并加载菜单…</view>
+  <view class="success" wx:elif="{{submitted}}"><view class="success-title">本批已提交</view><view>等待现场核对并送厨，尚未进入制作。</view><view class="actions"><button bindtap="back">返回桌台核对</button><button class="primary" bindtap="continueOrder">继续代点</button></view></view>
+  <block wx:else>
+    <view class="search-box"><text>⌕</text><input value="{{keyword}}" bindinput="search" placeholder="输入菜品名称，搜索全部分类" confirm-type="search"/></view>
+    <view class="menu-body">
+      <scroll-view class="categories" scroll-y><view class="category {{categoryIndex === index && !keyword ? 'selected' : ''}}" wx:for="{{categories}}" wx:key="id" data-index="{{index}}" bindtap="category">{{item.name}}</view></scroll-view>
+      <scroll-view class="dish-list" scroll-y><view class="list-title">{{keyword ? '搜索结果' : (categories[categoryIndex].name || '菜品菜单')}}</view>
+        <view class="dish-card" wx:for="{{dishes}}" wx:key="id"><image class="dish-image" src="{{item.displayImage}}" mode="aspectFill" wx:if="{{item.displayImage}}"/><view class="image-placeholder" wx:else>暂无图片</view>
+          <view class="dish-info"><view class="dish-name">{{item.name}}</view><view class="muted dish-desc">{{item.brief || item.description || '新鲜现做，按需点选'}}</view><view class="dish-bottom"><text class="price">¥{{item.priceText}}{{item.dishType === 'PACKAGE' ? '起' : ''}}</text>
+            <view class="quantity"><button wx:if="{{item.quantity}}" data-id="{{item.id}}" bindtap="subtract" disabled="{{pending || busy}}">−</button><text wx:if="{{item.quantity}}">{{item.quantity}}</text><button class="plus" data-id="{{item.id}}" bindtap="add" disabled="{{pending || busy}}">{{item.dishType === 'PACKAGE' ? '选' : '＋'}}</button></view>
+          </view></view>
+        </view><view class="muted empty" wx:if="{{!dishes.length}}">暂无匹配菜品</view>
+      </scroll-view>
+    </view>
+    <view class="cart-bar"><view bindtap="confirm"><view class="price">¥{{total}}</view><view class="muted">已选 {{count}} 份 · 查看本批</view></view><button class="primary" bindtap="confirm" disabled="{{!count || busy || loading}}">{{pending ? '查看待重试批次' : '确认本批菜品'}}</button></view>
+  </block>
+  <view class="mask" wx:if="{{confirming}}" bindtap="closeConfirm"><view class="cart-panel" catchtap="stop">
+    <view class="cart-heading"><view><view class="list-title">核对本批 · {{tableCode}}</view><view class="muted">账单 #{{billId}} · 仅提交菜品，不触发付款</view></view><button size="mini" bindtap="closeConfirm" disabled="{{pending || busy}}">返回选菜</button></view>
+    <view class="error" wx:if="{{error}}">{{error}}</view>
+    <scroll-view class="cart-scroll" scroll-y><view class="cart-line" wx:for="{{items}}" wx:key="key"><view class="cart-name"><view>{{item.name}}</view><view class="muted">{{item.options}}</view><view class="price small">¥{{item.price}} / 份</view></view><view class="quantity"><button data-index="{{index}}" data-delta="-1" bindtap="changeLine" disabled="{{pending || busy}}">−</button><text>{{item.quantity}}</text><button class="plus" data-index="{{index}}" data-delta="1" bindtap="changeLine" disabled="{{pending || busy}}">＋</button></view></view>
+      <textarea class="remark" value="{{remark}}" bindinput="remark" maxlength="200" placeholder="本批备注，例如少辣、先上儿童餐" disabled="{{pending || busy}}"/>
+      <view class="muted">{{remark.length}} / 200 · 显示金额为预估，以提交后的账单核算为准。</view>
+    </scroll-view>
+    <view class="cart-summary"><text>共 {{count}} 份</text><text class="price">预估 ¥{{total}}</text></view>
+    <view class="actions"><button bindtap="clear" disabled="{{pending || busy}}">清空本批</button><button class="primary" bindtap="submit" loading="{{busy}}" disabled="{{busy || !count}}">{{pending ? '重试本批提交' : '提交待核对批次'}}</button></view>
+    <button wx:if="{{pending}}" bindtap="back" disabled="{{busy}}">返回桌台核对提交结果</button>
+  </view></view>
+  <package-selector visible="{{packageSelectorVisible}}" dish="{{currentPackage}}" bind:confirm="packageConfirm" bind:close="packageClose"/>
+</view>

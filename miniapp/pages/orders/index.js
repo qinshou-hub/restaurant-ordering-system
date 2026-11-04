@@ -5,6 +5,7 @@ const orderApi = require('../../utils/order');
 const config = require('../../config');
 
 Page({
+  goDining:function(){wx.navigateTo({url:'/pages/dining/index'});},
   data: {
     // 页面加载状态
     loading: false,
@@ -171,6 +172,8 @@ Page({
 
     return Object.assign({}, order, {
       status: status,
+      timeText: String(order.createTime || '').replace('T', ' ').slice(0, 16),
+      statusTip: ['订单待支付，请核对订单信息', '等待商家接单后开始制作', '商家正在制作，请耐心等候', '订单已完成，感谢您的光临', '此订单已取消'][status] || '查看下方订单明细',
 
       totalPriceText: (Number(order.totalPrice) || 0).toFixed(2),
 

@@ -1,0 +1,31 @@
+<view class="admin-page staff-page staff-admin-audit {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+  <view class="card" wx:if="{{ready}}">
+    <view class="title">管理操作审计日志</view>
+    <view class="filter-grid">
+    <input class="field" type="number" maxlength="16" value="{{actorId}}" placeholder="操作人ID（可选）" bindinput="onActor" />
+    <picker range="{{actionNames}}" value="{{actionIndex}}" bindchange="onAction"><view class="field">操作：{{actionNames[actionIndex]}} ›</view></picker>
+    <picker mode="date" value="{{from}}" bindchange="onFrom"><view class="field">开始日期：{{from || '不限'}} ›</view></picker>
+    <picker mode="date" value="{{to}}" bindchange="onTo"><view class="field">结束日期：{{to || '不限'}} ›</view></picker>
+    </view>
+    <view class="buttons"><button class="primary" bindtap="search" disabled="{{loading}}">查询</button><button bindtap="reset" disabled="{{loading}}">重置</button></view>
+    <view class="muted">按北京时间查询，包含所选日期整天。日志仅供查询，不支持修改或删除。</view>
+  </view>
+  <view class="notice" wx:if="{{error}}">{{error}}</view>
+  <view class="notice" wx:if="{{loading}}">正在查询……</view>
+  <block wx:if="{{ready && !loading}}">
+    <view class="result-grid">
+    <view class="card" wx:for="{{items}}" wx:key="id" bindtap="toggle" data-id="{{item.id}}">
+      <view class="badge">{{item.action}} · #{{item.id}}</view>
+      <view class="title">{{item.objectName}}</view>
+      <view class="muted">{{item.objectType}} {{item.objectId ? '#' + item.objectId : '全部对象'}}</view>
+      <view class="muted">{{item.actorName}} #{{item.actorId}} · {{item.actorRoleName}}</view>
+      <view class="muted">{{item.timeText}}</view>
+      <view class="muted">{{item.restaurantId ? '餐厅 #' + item.restaurantId : '平台操作 / 旧记录未标记餐厅'}}</view>
+      <view class="badge">{{expandedId === item.id ? '收起变更明细 ∧' : '点击查看变更明细 ∨'}}</view>
+      <text class="summary" selectable="true" wx:if="{{expandedId === item.id}}">{{item.summary}}</text>
+    </view>
+    </view>
+    <view class="notice" wx:if="{{!items.length && !error}}">暂无匹配记录。功能启用前的操作不会补记。</view>
+    <view class="pager"><button bindtap="previous" disabled="{{page === 0}}">上一页</button><text>{{total}}条 · 第{{page + 1}}页</text><button bindtap="next" disabled="{{page + 1 >= totalPages}}">下一页</button></view>
+  </block>
+</view>

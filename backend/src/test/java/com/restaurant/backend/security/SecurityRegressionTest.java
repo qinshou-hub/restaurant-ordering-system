@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("test")
 @Transactional
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class SecurityRegressionTest {
+class SecurityRegressionTest extends com.restaurant.backend.restaurant.RestaurantFixture {
   @Autowired MockMvc mvc;
   @Autowired JwtUtil jwt;
   @Autowired UserRepository users;
@@ -53,6 +53,7 @@ class SecurityRegressionTest {
   @BeforeAll
   void initializeRestaurant() {
     RestaurantConfig config = new RestaurantConfig();
+    config.setId(1L);
     config.setOrderMode(1);
     assertEquals(1L, configs.saveAndFlush(config).getId());
   }
@@ -159,6 +160,9 @@ class SecurityRegressionTest {
     Dish dish = dish(0.1);
     OrderDTO request = request(dish, "price-regression", 3);
     var first = orderService.createOrder(request, customer.getId());
+    var snapshot = orders.findById(first.getId()).orElseThrow().getItems().get(0);
+    assertEquals(dish.getCategory().getId(), snapshot.getCategoryIdSnapshot());
+    assertEquals(dish.getCategory().getName(), snapshot.getCategoryNameSnapshot());
     assertEquals(0.3, first.getTotalPrice());
     assertEquals(first.getId(), orderService.createOrder(request, customer.getId()).getId());
     assertEquals(String.format("T%03d", first.getId()), first.getOrderCode());
@@ -191,6 +195,7 @@ class SecurityRegressionTest {
     CountDownLatch start = new CountDownLatch(1);
     java.util.concurrent.Callable<Boolean> accept =
         () -> {
+          com.restaurant.backend.restaurant.RestaurantContext.set(1L);
           assertTrue(start.await(10, TimeUnit.SECONDS));
           try {
             orderService.acceptOrder(order.getId());
@@ -271,6 +276,9 @@ class SecurityRegressionTest {
     User user = new User();
     user.setOpenid(openid);
     user.setRole(role);
+    if (Integer.valueOf(1).equals(role))
+      user.setStaffRole(com.restaurant.backend.staff.StaffPermissions.Role.OWNER);
+    user.setRestaurantId(1L);
     return users.saveAndFlush(user);
   }
 

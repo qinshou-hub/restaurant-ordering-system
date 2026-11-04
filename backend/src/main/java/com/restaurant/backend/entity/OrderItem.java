@@ -30,6 +30,13 @@ public class OrderItem {
   // 下单时保存的菜名
   private String dishName;
 
+  // 下单时的分类快照；旧订单为空，统计时明确标记使用当前分类。
+  @Column(name = "category_id_snapshot")
+  private Long categoryIdSnapshot;
+
+  @Column(name = "category_name_snapshot")
+  private String categoryNameSnapshot;
+
   // 下单时价格
   private Double price;
 

@@ -1,0 +1,21 @@
+<view class="report staff-page {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit:{{staffUnit}}px">
+  <view class="title">{{analyticsOnly ? '堂食数据看板' : '堂食账单查询与导出'}}</view><view class="muted">以一次用餐计账，不把加菜批次数量当作用餐人数或已收款收入。</view>
+  <block wx:if="{{analyticsOnly}}">
+  <view class="buttons"><button size="mini" data-days="1" bindtap="period" class="{{days === 1 ? 'primary' : ''}}">近一日</button><button size="mini" data-days="7" bindtap="period" class="{{days === 7 ? 'primary' : ''}}">近一周</button><button size="mini" data-days="30" bindtap="period" class="{{days === 30 ? 'primary' : ''}}">近一月</button></view>
+  <view class="stats" wx:if="{{stats}}"><view class="card"><view class="muted">期间已收款</view><view class="amount">¥{{stats.receivedText}}</view></view><view class="card"><view class="muted">当前全部未结账金额</view><view class="amount">¥{{stats.unsettledText}}</view></view><view class="card"><view class="muted">期间提交且已上菜</view><view class="amount">{{stats.madeQuantity}} 份</view></view><view class="card"><view class="muted">期间已结清用餐</view><view class="amount">{{stats.settledMeals}} 次</view></view></view>
+  <view class="muted">收款按实际确认收款时间统计；上菜份数按批次提交时间筛选并扣除退菜；未结账金额不限时间。与旧取餐订单分别统计。</view>
+  <view class="results analytics-results">
+    <view class="card"><view class="title">已结清菜品销量</view><view class="muted">按成交快照汇总，最多显示1000项</view><view class="muted" wx:if="{{!stats.sales.length}}">暂无已结清销售</view><view class="sale-row" wx:for="{{stats.sales}}" wx:key="key"><view>{{item.name}}</view><view class="muted">{{item.quantity}} 份 · ¥{{item.amountText}}</view></view></view>
+    <view class="card"><view class="title">已结清分类汇总</view><view class="muted" wx:if="{{!stats.categories.length}}">暂无已结清销售</view><view class="sale-row" wx:for="{{stats.categories}}" wx:key="key"><view>{{item.name}}</view><view class="muted">{{item.quantity}} 份 · ¥{{item.amountText}}</view></view></view>
+  </view>
+  </block>
+  <block wx:else>
+  <view class="card filters"><picker mode="date" value="{{from}}" bindchange="from"><view class="field">开台起始日：{{from}} ›</view></picker><picker mode="date" value="{{to}}" bindchange="to"><view class="field">开台截止日：{{to}} ›</view></picker><picker range="{{states}}" value="{{stateIndex}}" bindchange="state"><view class="field">{{states[stateIndex]}} ›</view></picker><button class="primary" bindtap="search" disabled="{{loading}}">查询</button><button bindtap="export" disabled="{{exporting}}" loading="{{exporting}}">导出全部匹配账单</button></view>
+  <view class="error" wx:if="{{error}}">{{error}}</view><view class="muted">共 {{total}} 次用餐 · 查询按开台日期包含首尾当天。导出包含总账单、加菜批次与菜品明细，不包含顾客身份或备注。</view>
+  <view class="results bill-results"><view class="card bill-result" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="detail"><view class="title">{{item.tableCode}} · #{{item.id}}</view><view class="tag">{{item.stateText}}</view><view class="muted">{{item.openedAt}} · {{item.batchCount}} 批</view><view class="bill-total">已接单应收 <text>¥{{item.totalText}}</text></view><view class="muted">待确认 ¥{{item.pendingText}} · 已收 ¥{{item.paidText}}</view><view class="link">查看完整账单 ›</view></view></view>
+  <view class="ui-empty" wx:if="{{!loading && !items.length && !error}}"><view class="ui-empty-symbol">单</view><view class="ui-empty-title">没有匹配的用餐账单</view><view>试试调整开台日期或账单状态。</view></view><view class="buttons"><button bindtap="previous" disabled="{{loading || page === 0}}">上一页</button><text>第 {{page+1}} 页</text><button bindtap="next" disabled="{{loading || page+1 >= totalPages}}">下一页</button></view>
+  </block>
+  <view class="error" wx:if="{{analyticsOnly && error}}">{{error}}</view>
+  <view class="muted">升级前的独立桌号订单与旧取餐订单保留在原系统，不合并到新用餐账单或本看板。</view>
+  <view class="buttons"><button bindtap="legacyOrders">旧版订单处理</button><button bindtap="legacyReport">旧版查询与导出</button></view>
+</view>

@@ -1,0 +1,46 @@
+<view class="dining-staff staff-page {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit:{{staffUnit}}px">
+  <view class="head"><view><view class="title">堂食开台与账单</view><view class="muted">开台 → 提交待确认 → 核对接单 → 制作 → 统一结账</view></view><button size="mini" bindtap="refresh" disabled="{{busy}}">刷新</button></view>
+  <view class="error" wx:if="{{error}}">{{error}}</view><view wx:if="{{loading}}">正在加载…</view>
+  <view class="floor-controls"><view class="buttons"><button class="{{viewMode === 'map' ? 'primary' : ''}}" data-mode="map" bindtap="switchView">平面图</button><button class="{{viewMode === 'list' ? 'primary' : ''}}" data-mode="list" bindtap="switchView">全部餐桌列表</button><button wx:if="{{permissions.TABLE_MANAGE}}" bindtap="editLayout">编辑餐厅布局</button></view></view>
+  <view class="muted" wx:if="{{layoutError}}">{{layoutError}}，可继续使用全部餐桌列表，或点击刷新重试。</view>
+  <block wx:if="{{viewMode === 'map'}}">
+   <scroll-view scroll-x class="floor-scroll"><view class="floor-tabs"><button wx:for="{{floorNames}}" wx:key="*this" data-index="{{index}}" bindtap="switchFloor" class="{{floorIndex === index ? 'primary' : ''}}">{{item}}</button></view></scroll-view>
+   <view class="ui-empty" wx:if="{{!floorNames.length}}"><view class="ui-empty-title">尚未发布餐厅布局</view><view>店长或经理可进入编辑，其他店员可先使用餐桌列表。</view></view>
+   <block wx:else><view class="map-toolbar"><view class="muted">空闲 · 用餐中 · 待核对 · 待结账｜点餐桌查看账单</view><view class="buttons"><button data-step="-0.25" bindtap="mapZoom">－</button><text>{{mapZoom * 100}}%</text><button data-step="0.25" bindtap="mapZoom">＋</button></view></view><floor-map items="{{mapItems}}" zoom="{{mapZoom}}" bind:select="mapSelect"/></block>
+   <view class="muted" wx:if="{{unplaced.length}}">未布置餐桌（{{unplaced.length}}）· 仍可正常开台与查看账单</view><view class="table-grid"><view class="table-card" wx:for="{{unplaced}}" wx:key="id" data-id="{{item.id}}" bindtap="table"><view class="title">{{item.code}}</view><view class="muted">{{item.name}}</view><view class="tag">{{item.bill ? item.bill.stateText : (item.status === 1 ? '空闲 · 点击开台' : '已停用')}}</view></view></view>
+  </block>
+  <view class="table-grid" wx:if="{{viewMode === 'list'}}">
+    <view class="table-card {{item.bill ? 'occupied' : ''}}" wx:for="{{tables}}" wx:key="id" data-id="{{item.id}}" bindtap="table">
+      <view class="title">{{item.code}}</view><view class="muted">{{item.name}}</view>
+      <view class="tag">{{item.bill ? item.bill.stateText : (item.status === 1 ? '空闲 · 点击开台' : '已停用')}}</view>
+      <view class="amount" wx:if="{{item.bill}}">已接单 ¥{{item.bill.totalText}}</view><view class="muted" wx:if="{{item.bill}}">待确认 ¥{{item.bill.pendingText}} · 点击查看批次</view>
+    </view>
+  </view>
+  <view class="ui-empty" wx:if="{{!tables.length && !loading && !error}}"><view class="ui-empty-symbol">桌</view><view class="ui-empty-title">还没有可查看的餐桌</view><view>请有权限的店员在餐桌管理中新增并启用餐桌。</view></view>
+  <view class="shade" wx:if="{{selected}}" bindtap="closeDetail" catchtouchmove="stop">
+    <scroll-view class="panel" scroll-y catchtap="stop">
+      <view class="panel-body">
+      <view class="head"><view class="title">{{selected.tableCode}} · 总账单 #{{selected.id}}</view><button size="mini" bindtap="closeDetail" disabled="{{busy}}">返回餐桌 ×</button></view>
+      <view class="error" wx:if="{{error}}">{{error}}</view>
+      <view class="tag">{{selected.stateText}}</view><view class="bill-summary"><view><text>待确认</text><view class="pending">¥{{selected.pendingText}}</view></view><view><text>已接单应收</text><view class="receivable">¥{{selected.totalText}}</view></view><view><text>已确认收款</text><view class="received">¥{{selected.paidText}}</view></view></view>
+      <view class="muted">顾客扫描固定餐桌二维码入桌。顾客入桌须通过到店定位；每批菜品仍必须现场核对后接单。</view>
+      <view class="batch" wx:for="{{selected.batches}}" wx:key="id" wx:for-item="batch">
+        <view class="head"><view class="title">第 {{batch.number}} 批 · {{batch.stateText}}</view><button size="mini" data-id="{{batch.id}}" bindtap="serve" wx:if="{{permissions.SERVE && (batch.state === 'READY' || (batch.state === 'MAKING' && staffRole !== 'WAITER'))}}" disabled="{{busy}}">已完成上菜</button></view>
+        <view class="buttons" wx:if="{{permissions.REVIEW && batch.state === 'PENDING'}}"><button size="mini" data-id="{{batch.id}}" bindtap="reviewSheet" disabled="{{busy}}">导出核对单</button><button size="mini" data-id="{{batch.id}}" bindtap="accept" class="primary" disabled="{{busy}}">核对完成 · 接单送厨</button><button size="mini" data-id="{{batch.id}}" bindtap="reject" disabled="{{busy}}">拒绝本批</button></view><view class="error" wx:if="{{batch.rejectionReason}}">拒绝原因：{{batch.rejectionReason}}</view><view class="muted">{{batch.timeText}} · 批次 #{{batch.id}}</view>
+        <view class="line" wx:for="{{batch.lines}}" wx:key="id"><view class="line-head"><text>{{item.name}}</text><text>×{{item.quantity}} · ¥{{item.subtotalText}}</text></view><view class="muted" wx:if="{{item.options}}">{{item.options}}</view><view class="head"><view class="muted">已退 {{item.returnedQuantity}} 份 · 有效 {{item.remaining}} 份</view><button size="mini" data-id="{{item.id}}" data-batch="{{batch.id}}" bindtap="returnLine" disabled="{{busy}}" wx:if="{{permissions.RETURN && item.remaining > 0 && (batch.state === 'MAKING' || batch.state === 'READY' || batch.state === 'SERVED') && (selected.state === 'OPEN' || selected.state === 'LOCKED')}}">退菜</button></view></view>
+        <view class="muted" wx:if="{{batch.remark}}">备注：{{batch.remark}}</view><view class="subtotal">{{batch.state === 'PENDING' ? '本批待确认金额' : (batch.state === 'REJECTED' ? '已拒绝，不计应收；原明细金额' : '本批有效金额')}} ¥{{batch.totalText}}</view>
+      </view>
+      <view class="muted" wx:if="{{!selected.batches.length}}">等待顾客提交第一批菜品。</view>
+      <view class="buttons">
+        <button bindtap="orderForGuest" wx:if="{{permissions.ORDER_FOR_GUEST && (selected.state === 'OPEN')}}" disabled="{{busy}}">服务员代点</button><button bindtap="checkout" wx:if="{{permissions.CHECKOUT_REQUEST && (selected.state === 'OPEN')}}" disabled="{{busy}}">申请结账</button>
+        <button bindtap="reopen" wx:if="{{permissions.REOPEN && (selected.state === 'LOCKED')}}" disabled="{{busy}}">解除结账锁定</button>
+        <button class="primary" bindtap="receive" wx:if="{{permissions.RECEIVE && (selected.state === 'LOCKED')}}" disabled="{{busy}}">确认线下已收款</button>
+        <button class="primary" bindtap="closeMeal" wx:if="{{permissions.CLOSE && (selected.state === 'SETTLED')}}" disabled="{{busy}}">结束用餐并释放餐桌</button>
+        <button bindtap="cancelMeal" wx:if="{{permissions.RECOVER && (selected.state === 'OPEN' || selected.state === 'LOCKED')}}" disabled="{{busy}}">取消零元开台</button>
+      </view>
+      <view class="form" wx:if="{{returning}}"><view class="title">退菜 · {{returning.name}}</view><input class="field" type="number" value="{{returning.quantity}}" bindinput="returnQuantity" placeholder="退菜份数"/><input class="field" maxlength="200" value="{{returning.reason}}" bindinput="returnReason" placeholder="必填：退菜原因"/><view class="buttons"><button bindtap="cancelForm" disabled="{{busy}}">取消</button><button bindtap="saveReturn" class="primary" disabled="{{busy}}">确认退菜</button></view></view>
+      <view class="form" wx:if="{{receipt}}"><view class="title">核对线下收款</view><view class="muted">仅在实际收款后确认。所有待确认批次处理完毕，且已接单批次完成上菜或退菜后方可收款。</view><input class="field" type="digit" value="{{receipt.amount}}" bindinput="amount" placeholder="手动输入实际已收金额"/><picker range="{{methods}}" value="{{receipt.method}}" bindchange="method" disabled="{{busy}}"><view class="field">{{methods[receipt.method]}} ›</view></picker><view class="buttons"><button bindtap="cancelForm" disabled="{{busy}}">取消</button><button bindtap="saveReceipt" class="primary" disabled="{{busy}}">确认金额与收款</button></view></view>
+      </view>
+    </scroll-view>
+  </view>
+</view>

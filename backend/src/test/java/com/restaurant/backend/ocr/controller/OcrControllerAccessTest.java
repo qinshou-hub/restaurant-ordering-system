@@ -43,7 +43,7 @@ class OcrControllerAccessTest {
   }
 
   @Test
-  void allowsMerchantAndAdminToRecognize() {
+  void allowsOnlyMerchantToRecognize() {
     OcrController controller = enabledController();
     MockMultipartFile image =
         new MockMultipartFile(
@@ -53,12 +53,13 @@ class OcrControllerAccessTest {
             new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00});
 
     var merchantResponse = controller.recognize(image, authentication("ROLE_MERCHANT"));
-    var adminResponse = controller.recognize(image, authentication("ROLE_ADMIN"));
+    var denied =
+        assertThrows(
+            OcrException.class, () -> controller.recognize(image, authentication("ROLE_ADMIN")));
 
     assertEquals(HttpStatus.OK, merchantResponse.getStatusCode());
-    assertEquals(HttpStatus.OK, adminResponse.getStatusCode());
+    assertEquals(HttpStatus.FORBIDDEN, denied.getStatus());
     assertNotNull(merchantResponse.getHeaders().getFirst("X-Request-Id"));
-    assertNotNull(adminResponse.getHeaders().getFirst("X-Request-Id"));
   }
 
   private OcrController controller() {

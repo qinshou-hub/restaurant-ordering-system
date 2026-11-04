@@ -1,5 +1,10 @@
 <!-- 餐桌管理：页面结构与事件绑定，行为实现见同目录 JS。 -->
-<view class="page">
+<view class="page staff-page staff-merchant-tables {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+
+<view class="page-heading">
+  <view class="heading-copy"><view class="page-title">餐桌管理</view><view class="page-subtitle">维护桌号信息与桌号点餐状态</view></view>
+  <button class="add-button" type="primary" size="mini" disabled="{{loading || operatingId !== null}}" bindtap="openAddForm">＋ 新增餐桌</button>
+</view>
 
 <!-- 顶部统计 -->
 <view class="summary-card">
@@ -36,14 +41,7 @@
 
 </view>
 
-<!-- 新增按钮 -->
-<button
-  class="add-button"
-  type="primary"
-  bindtap="openAddForm"
->
-  ＋ 新增餐桌
-</button>
+<view class="list-heading"><text>餐桌列表</text><text class="list-hint">启用的餐桌可用于桌号点餐</text></view>
 
 <!-- 加载中 -->
 <view
@@ -104,31 +102,27 @@
           {{item.tableCode}}
         </view>
 
-        <view class="table-id">
-          餐桌ID：{{item.id}}
-        </view>
-
       </view>
 
       <view
         class="status-badge {{item.status === 1 ? 'status-enabled' : 'status-disabled'}}"
       >
-        {{item.statusName}}
+        {{item.status === 1 ? '已启用' : '已停用'}}
       </view>
 
     </view>
 
-    <view class="table-name">
-      {{item.tableName}}
-    </view>
+    <view class="table-name">{{item.tableName || '未设置名称'}}</view>
+
+    <view class="table-availability {{item.status === 1 ? '' : 'availability-disabled'}}"><view class="availability-dot"></view>{{item.status === 1 ? '支持桌号点餐' : '暂不接受桌号下单'}}</view>
 
     <view
       class="create-time"
-      wx:if="{{item.createTime}}"
     >
-      创建时间：{{item.createTime}}
+      <text>创建于 {{item.createDateText}}</text><text class="table-id">ID {{item.id}}</text>
     </view>
 
+    <button class="table-code-button" data-id="{{item.id}}" bindtap="showCode" loading="{{codeLoadingId === item.id}}" disabled="{{item.status !== 1 || codeLoadingId !== null}}">生成餐桌码</button>
     <view class="action-bar">
 
       <button
@@ -138,7 +132,7 @@
         disabled="{{operatingId !== null}}"
         bindtap="openEditForm"
       >
-        修改
+        编辑餐桌
       </button>
 
       <button
@@ -173,6 +167,17 @@
 
 </view>
 
+<view class="form-mask" wx:if="{{codeVisible}}" bindtap="closeCode">
+  <view class="table-code-panel" catchtap="stopPropagation">
+    <view class="code-heading"><text>餐桌 {{codeLabel}}</text><text bindtap="closeCode">关闭 ×</text></view>
+    <view class="code-subtitle">扫码识别餐厅与桌号，无需手动输入入桌码</view>
+    <image class="table-code-image" src="{{codeFile}}" mode="aspectFit" bindtap="previewCode" />
+    <view class="code-subtitle" wx:if="{{codeVersion !== 'release'}}">测试码 · {{codeVersion === 'trial' ? '体验版' : '开发版'}} · 请勿用于正式营业</view>
+    <view class="code-subtitle">点击图片可放大。保存后可制作桌贴；修改餐桌编号后需重新生成并更换桌贴。</view>
+    <button type="primary" bindtap="saveCode" loading="{{codeSaving}}" disabled="{{codeSaving}}">保存到相册</button>
+  </view>
+</view>
+
 <!-- 新增或修改弹窗 -->
 <view
   class="form-mask"
@@ -181,49 +186,66 @@
 >
 
   <view
-    class="form-panel"
+    class="form-panel table-editor"
     catchtap="stopPropagation"
   >
 
-    <view class="form-title">
-      {{formTitle}}
+    <view class="table-editor-header">
+      <view class="table-editor-icon">桌</view>
+      <view class="table-editor-heading">
+        <view class="form-title">{{formTitle}}</view>
+        <view class="table-editor-subtitle">{{editingId === null ? '完善编号与名称，方便顾客识别餐桌' : '更新餐桌编号与名称，启停状态保持不变'}}</view>
+      </view>
+      <button class="table-editor-close" aria-label="关闭餐桌表单" disabled="{{submitting}}" bindtap="closeForm">×</button>
     </view>
 
+    <scroll-view class="table-editor-scroll" scroll-y>
+    <view class="table-editor-content">
+    <view class="table-editor-card">
+      <view class="table-editor-card-heading"><view>基本信息</view><text>* 为必填项</text></view>
+    <view class="table-editor-fields">
     <view class="form-field">
 
-      <view class="field-label">
-        餐桌编号
-      </view>
+      <view class="field-heading"><view class="field-label">餐桌编号<text class="field-required">*</text></view><view class="field-count">{{formData.tableCode.length}} / 30</view></view>
 
       <input
         class="field-input"
         placeholder="例如：A01"
+        placeholder-class="field-placeholder"
         maxlength="30"
+        disabled="{{submitting}}"
         value="{{formData.tableCode}}"
         bindinput="inputTableCode"
       />
+      <view class="field-tip">用于识别餐桌，建议按区域统一编号。</view>
 
     </view>
 
     <view class="form-field">
 
-      <view class="field-label">
-        餐桌名称
-      </view>
+      <view class="field-heading"><view class="field-label">餐桌名称<text class="field-required">*</text></view><view class="field-count">{{formData.tableName.length}} / 50</view></view>
 
       <input
         class="field-input"
         placeholder="例如：大厅1号桌"
+        placeholder-class="field-placeholder"
         maxlength="50"
+        disabled="{{submitting}}"
         value="{{formData.tableName}}"
         bindinput="inputTableName"
       />
+      <view class="field-tip">填写便于辨认的位置或名称，如大厅、包间。</view>
 
+    </view>
+    </view>
     </view>
 
     <view class="form-tip">
-      餐桌编号保存时会自动去除空格并转换为大写。
+      <view class="form-tip-mark">i</view>
+      <view><view class="form-tip-title">编号填写提示</view><view>餐桌编号不可重复，保存时会自动去除首尾空格，并转换为大写。</view></view>
     </view>
+    </view>
+    </scroll-view>
 
     <view class="form-actions">
 
@@ -242,7 +264,7 @@
         disabled="{{submitting}}"
         bindtap="submitForm"
       >
-        {{submitting ? '保存中……' : '保存'}}
+        {{submitting ? '保存中……' : (editingId === null ? '创建餐桌' : '保存修改')}}
       </button>
 
     </view>

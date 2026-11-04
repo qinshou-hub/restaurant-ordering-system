@@ -159,3 +159,22 @@
   background: #eeeeee;
 }
 .package-select-button { padding: 14rpx 26rpx; border-radius: 34rpx; background: #07c160; color: #fff; font-size: 26rpx; white-space: nowrap; }
+
+@import "../../styles/customer.wxss";
+/* 图片宽度扣除两侧留白后，按 4:3 计算高度，避免拉伸原图。 */
+.image-swiper, .image-placeholder { width: calc(100% - 32rpx); height: calc(75vw - 24rpx); margin: 16rpx; border-radius: 24rpx; overflow: hidden; background: #eaf0f7; }
+.dish-card, .description-card { margin: 20rpx 24rpx 0; padding: 26rpx; }
+.customer-page .dish-card { border: 2rpx solid #CBD5E1; border-radius: 20rpx; }
+.detail-type { display: inline-block; padding: 6rpx 12rpx; border-radius: 8rpx; background: #edf5ff; color: #3975ba; font-size: 22rpx; margin-bottom: 16rpx; }
+.price-row { margin-bottom: 14rpx; }
+.price { font-size: 42rpx; }
+.name-row { align-items: flex-start; gap: 12rpx; }
+.dish-name { min-width: 0; font-size: 34rpx; color: #263445; padding-right: 0; word-break: break-all; }
+.cart-control { gap: 10rpx; }
+.quantity-button { width: 56rpx; height: 56rpx; font-size: 36rpx; }
+.cart-quantity { width: 32rpx; height: 56rpx; line-height: 1; font-size: 26rpx; }
+.package-select-button { border-radius: 14rpx; padding: 12rpx 20rpx; font-size: 25rpx; }
+.section-title { margin-bottom: 24rpx; }
+.description-label { color: #94a3b8; font-size: 23rpx; font-weight: normal; margin-bottom: 10rpx; }
+.description-text { color: #64748b; font-size: 27rpx; line-height: 1.8; }
+.description-divider { margin: 24rpx 0; background: #edf0f5; }

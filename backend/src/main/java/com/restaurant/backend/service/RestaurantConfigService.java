@@ -10,8 +10,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class RestaurantConfigService {
 
-  /** 当前项目只有一家餐厅， 固定使用ID=1这一条配置。 */
-  private static final long CONFIG_ID = 1L;
+  /** 配置主键与餐厅 ID 对应，每家餐厅独立维护。 */
+  private long configId() {
+    return com.restaurant.backend.restaurant.RestaurantContext.requireId();
+  }
 
   /** 订单模式。 */
   private static final int MODE_TABLE = 0;
@@ -48,35 +50,15 @@ public class RestaurantConfigService {
     return orderMode;
   }
 
-  /** 商家修改订单模式。 */
+  /** 兼容内部旧调用：经营模式现在只能通过平台餐厅配置服务修改。 */
   public RestaurantConfigVO updateConfig(RestaurantConfigDTO dto) {
-
-    if (dto == null) {
-
-      throw new BusinessException("餐厅配置参数不能为空");
-    }
-
-    Integer orderMode = dto.getOrderMode();
-
-    validateRequestedMode(orderMode);
-
-    /*
-     * 必须修改已有的ID=1配置，
-     * 绝不能根据前端传入ID创建新记录。
-     */
-    RestaurantConfig config = getConfigEntity();
-
-    config.setOrderMode(orderMode);
-
-    RestaurantConfig saved = repository.save(config);
-
-    return convertVO(saved);
+    throw new BusinessException("经营模式由平台管理员统一设置");
   }
 
   /** 取得唯一配置实体。 */
   private RestaurantConfig getConfigEntity() {
 
-    return repository.findById(CONFIG_ID).orElseThrow(() -> new BusinessException("餐厅配置不存在"));
+    return repository.findById(configId()).orElseThrow(() -> new BusinessException("餐厅配置不存在"));
   }
 
   /** 校验商家提交的模式。 */

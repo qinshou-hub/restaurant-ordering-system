@@ -1,11 +1,13 @@
 {
   "compileType": "miniprogram",
-  "libVersion": "trial",
+  "libVersion": "3.17.0",
   "packOptions": {
     "ignore": [],
     "include": []
   },
   "setting": {
+    "compileHotReLoad": false,
+    "useApiHook": false,
     "coverView": true,
     "es6": true,
     "postcss": true,

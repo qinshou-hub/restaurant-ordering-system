@@ -1,0 +1,23 @@
+.admin-page { padding: calc(var(--staff-unit, 1rpx) * 24); background: #f5f6f8; min-height: 100vh; box-sizing: border-box; }
+.card { background: #fff; border-radius: calc(var(--staff-unit, 1rpx) * 20); padding: calc(var(--staff-unit, 1rpx) * 28); margin-bottom: calc(var(--staff-unit, 1rpx) * 22); overflow: hidden; }
+.title { font-size: calc(var(--staff-unit, 1rpx) * 32); font-weight: bold; margin-bottom: calc(var(--staff-unit, 1rpx) * 16); word-break: break-all; }
+.muted { color: #747d88; font-size: calc(var(--staff-unit, 1rpx) * 25); line-height: 1.7; word-break: break-all; }
+.notice { padding: calc(var(--staff-unit, 1rpx) * 24); color: #6b7280; font-size: calc(var(--staff-unit, 1rpx) * 26); line-height: 1.7; }
+.link { border-left: calc(var(--staff-unit, 1rpx) * 8) solid #1677ff; }
+.field { background: #f5f7fa; border: calc(var(--staff-unit, 1rpx) * 1) solid #dce2ea; border-radius: calc(var(--staff-unit, 1rpx) * 12); padding: calc(var(--staff-unit, 1rpx) * 20); margin: calc(var(--staff-unit, 1rpx) * 14) 0; min-height: calc(var(--staff-unit, 1rpx) * 44); font-size: calc(var(--staff-unit, 1rpx) * 28); }
+.buttons { display: flex; gap: calc(var(--staff-unit, 1rpx) * 16); margin-top: calc(var(--staff-unit, 1rpx) * 22); align-items: center; }
+.buttons button { flex: 1; margin: 0; font-size: calc(var(--staff-unit, 1rpx) * 28); }
+.primary { background: #1677ff; color: white; }
+.summary { display: block; white-space: pre-wrap; word-break: break-all; font-size: calc(var(--staff-unit, 1rpx) * 26); line-height: 1.8; padding-top: calc(var(--staff-unit, 1rpx) * 20); }
+.pager { display: flex; align-items: center; gap: calc(var(--staff-unit, 1rpx) * 12); padding: calc(var(--staff-unit, 1rpx) * 10) 0 calc(var(--staff-unit, 1rpx) * 30); font-size: calc(var(--staff-unit, 1rpx) * 24); }
+.pager button { font-size: calc(var(--staff-unit, 1rpx) * 26); flex: 1; }
+.badge { color: #1677ff; font-size: calc(var(--staff-unit, 1rpx) * 26); margin-bottom: calc(var(--staff-unit, 1rpx) * 14); }
+
+/* 平台页与经营页使用相同的卡片、表单和按钮语言。 */
+.admin-page{background:#f5f7fa;color:#263445}.admin-page .card{border:1px solid #dce3ec;box-shadow:0 4px 18px rgba(37,57,85,.025)}
+.admin-page .title{color:#263445;line-height:1.5}.admin-page .muted{color:#8795a6}.admin-page .field{box-sizing:border-box;background:#f8fafc;border:1px solid #dce3ec;color:#334155;line-height:1.7}
+.admin-page button{display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:40px;padding:9px 15px;font-size:14px;line-height:1.5;border-radius:11px;background:#f1f5f9;color:#64748b}
+.admin-page button::after{border:none}.admin-page button.primary{background:#1677ff;color:#fff}.admin-page button[disabled]{background:#edf1f6;color:#a1adbd}
+.admin-page .notice{background:#f0f5fb;border:1px solid #e1e9f3;border-radius:12px;margin:14px 0;padding:14px;font-size:13px;color:#8190a5}.admin-page .link{border-left:3px solid #1677ff}
+.admin-page .assignment-editor .title,.admin-page .editor .title{font-size:22px}.admin-page .assignment-editor .buttons,.admin-page .editor .buttons{padding-top:14px;border-top:1px solid #edf1f5;position:sticky;bottom:0;background:white}
+.admin-page .pager{font-size:13px;color:#8795a6;gap:12px}.admin-page .badge{display:inline-block;padding:5px 10px;border-radius:18px;background:#edf5ff;font-size:12px}

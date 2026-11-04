@@ -52,13 +52,18 @@ App({
       Boolean(query.tableCode) ||
       Boolean(query.table) ||
       Boolean(query.entry) ||
+      Boolean(query.restaurantId) ||
       Boolean(rawCustomScene);
 
     if (source === 'show' && !hasBusinessEntry) {
       return;
     }
 
+    const restaurantId=Number(query.restaurantId || sceneParams.restaurantId);
+    if(Number.isSafeInteger(restaurantId) && restaurantId>0)
+      require('./utils/restaurant').select({id:restaurantId});
     const entryContext = {
+      restaurantId: Number.isSafeInteger(restaurantId) && restaurantId>0 ? restaurantId : null,
       source: source,
 
       /*
@@ -91,6 +96,17 @@ App({
     this.globalData.entryContext = entryContext;
 
     wx.setStorageSync(ENTRY_CONTEXT_KEY, entryContext);
+
+    if(entryContext.restaurantId && entryContext.tableCode) {
+      try { require('./utils/table-scan').remember(entryContext); }
+      catch(error) { logger.warn('[餐桌入口无效]',error.message); return; }
+      // 冷启动交由登录后的角色路由；热启动则打开入桌页。
+      const pages=typeof getCurrentPages==='function'?getCurrentPages():[];
+      const last=pages[pages.length-1];
+      const user=wx.getStorageSync('user');
+      if(source==='show' && last && last.route!=='pages/index/index' && last.route!=='pages/dining/index'
+          && user && Number(user.role)===0) wx.navigateTo({url:'/pages/dining/index'});
+    }
 
     logger.log('[小程序启动参数]', entryContext);
   }
@@ -149,7 +165,7 @@ function parseSceneParams(sceneText) {
     const value = safeDecodeURIComponent(part.substring(separatorIndex + 1));
 
     // 二维码只接受已定义的入口字段，避免外部参数修改对象原型或注入无关状态。
-    if (['tableCode', 'table', 'entry'].indexOf(key) >= 0) {
+    if (['tableCode', 'table', 'entry', 'restaurantId'].indexOf(key) >= 0) {
       result[key] = value;
     }
   });

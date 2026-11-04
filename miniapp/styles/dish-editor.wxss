@@ -1,0 +1,129 @@
+/* 菜品新增、编辑共用视觉层；限定作用域，不影响列表或其他管理表单。 */
+.staff-page .dish-editor {
+  display: flex;
+  flex-direction: column;
+  height: 92vh;
+  max-height: 92vh;
+  padding: 0;
+  overflow: hidden;
+  background: #f5f6f8;
+  border: calc(var(--staff-unit) * 2) solid #CBD5E1;
+}
+.staff-wide .dish-editor { max-width: 960px; height: 90vh; }
+.editor-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: calc(var(--staff-unit) * 18);
+  padding: calc(var(--staff-unit) * 26) calc(var(--staff-unit) * 28);
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+}
+.editor-header-copy { flex: 1; min-width: 0; }
+.editor-eyebrow { font-size: calc(var(--staff-unit) * 21); color: #1677ff; margin-bottom: calc(var(--staff-unit) * 6); }
+.dish-editor .form-title { text-align: left; font-size: calc(var(--staff-unit) * 34); line-height: 1.4; margin: 0; color: #263445; }
+.editor-subtitle { margin-top: calc(var(--staff-unit) * 8); color: #94a3b8; font-size: calc(var(--staff-unit) * 22); line-height: 1.6; }
+.staff-page .editor-close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--staff-unit) * 60);
+  height: calc(var(--staff-unit) * 60);
+  margin: 0;
+  padding: 0;
+  border-radius: calc(var(--staff-unit) * 16);
+  color: #718096;
+  background: #f1f5f9;
+  font-size: calc(var(--staff-unit) * 40);
+  line-height: 1;
+}
+/* 只滚动内容区，标题与操作栏不随长描述、相册或套餐配置离开视野。 */
+.dish-editor .form-scroll { flex: 1; height: 0; min-height: 0; max-height: none; }
+.editor-content { padding: calc(var(--staff-unit) * 22); }
+.dish-editor .form-loading { color: #94a3b8; font-size: calc(var(--staff-unit) * 26); }
+.dish-editor .editor-section, .dish-editor .ocr-assist {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0 0 calc(var(--staff-unit) * 20);
+  padding: calc(var(--staff-unit) * 24);
+  border: calc(var(--staff-unit) * 2) solid #CBD5E1;
+  border-radius: calc(var(--staff-unit) * 18);
+  background: #fff;
+}
+.editor-section-heading { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--staff-unit) * 12); margin-bottom: calc(var(--staff-unit) * 24); }
+.editor-section-title { color: #334155; font-size: calc(var(--staff-unit) * 29); font-weight: bold; }
+.editor-section-hint { flex-shrink: 0; color: #94a3b8; font-size: calc(var(--staff-unit) * 21); }
+.dish-editor .form-field { min-width: 0; margin-bottom: calc(var(--staff-unit) * 24); }
+.editor-type-section .form-field, .editor-basic-grid .form-field, .editor-description-grid .form-field { margin-bottom: 0; }
+.editor-basic-grid, .editor-description-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--staff-unit) * 24); }
+.staff-wide .editor-basic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.staff-wide .editor-name-field { grid-column: 1 / -1; }
+.staff-wide .editor-description-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dish-editor .field-label { color: #475569; font-size: calc(var(--staff-unit) * 25); font-weight: bold; margin-bottom: calc(var(--staff-unit) * 12); }
+.editor-required { margin-left: calc(var(--staff-unit) * 8); color: #e26454; font-weight: normal; }
+.dish-editor .field-input, .dish-editor .field-picker, .dish-editor .field-textarea {
+  width: 100%;
+  min-width: 0;
+  border-color: #dce3ec;
+  border-radius: calc(var(--staff-unit) * 12);
+  background: #f8fafc;
+  color: #334155;
+  font-size: calc(var(--staff-unit) * 26);
+}
+.dish-editor .field-input, .dish-editor .field-picker { height: calc(var(--staff-unit) * 78); min-height: calc(var(--staff-unit) * 78); }
+.dish-editor .field-picker { gap: calc(var(--staff-unit) * 16); line-height: 1.5; }
+.dish-editor .field-textarea { line-height: 1.7; height: calc(var(--staff-unit) * 180); }
+.dish-editor .detail-textarea { height: calc(var(--staff-unit) * 260); }
+.staff-wide .dish-editor .field-textarea { height: calc(var(--staff-unit) * 240); }
+.editor-placeholder { color: #a8b0bc; font-weight: normal; }
+.editor-chevron { flex-shrink: 0; width: calc(var(--staff-unit) * 12); height: calc(var(--staff-unit) * 12); margin: calc(var(--staff-unit) * -6) calc(var(--staff-unit) * 4) 0; border-right: 1.5px solid #94a3b8; border-bottom: 1.5px solid #94a3b8; transform: rotate(45deg); }
+.dish-editor .field-tip, .dish-editor .field-count { color: #94a3b8; font-size: calc(var(--staff-unit) * 21); line-height: 1.6; }
+.dish-editor .ocr-assist { border-color: #cbdcf5; background: #f1f7ff; }
+.dish-editor .ocr-title, .dish-editor .package-title, .dish-editor .image-manager-label { color: #334155; font-size: calc(var(--staff-unit) * 28); }
+.dish-editor .ocr-title { margin-bottom: calc(var(--staff-unit) * 6); }
+.dish-editor .ocr-assist-header { align-items: flex-start; }
+.staff-page .dish-editor .ocr-select-button, .staff-page .dish-editor .package-add-button, .staff-page .dish-editor .package-add-option, .staff-page .dish-editor .retry-upload-button {
+  flex-shrink: 0;
+  padding: 0 calc(var(--staff-unit) * 18);
+  border-radius: calc(var(--staff-unit) * 12);
+  background: #edf5ff;
+  color: #1677ff;
+  font-size: calc(var(--staff-unit) * 23);
+  line-height: 2.7;
+}
+.staff-page .dish-editor .ocr-select-button { background: #1677ff; color: #fff; }
+.dish-editor .image-cover-tip { background: #f1f7ff; color: #6e8aaf; font-size: calc(var(--staff-unit) * 22); line-height: 1.7; }
+.dish-editor .image-count { padding: calc(var(--staff-unit) * 4) calc(var(--staff-unit) * 12); border-radius: calc(var(--staff-unit) * 8); background: #f1f5f9; color: #7e8b9c; font-size: calc(var(--staff-unit) * 22); }
+.dish-editor .image-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--staff-unit) * 16); margin: calc(var(--staff-unit) * 20) 0 0; }
+.staff-wide .dish-editor .image-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dish-editor .image-item, .dish-editor .image-add-item { width: auto; min-width: 0; margin: 0; border: calc(var(--staff-unit) * 2) solid #dce3ec; border-radius: calc(var(--staff-unit) * 14); }
+.dish-editor .image-add-item { min-height: calc(var(--staff-unit) * 236); border-style: dashed; background: #f8fafc; color: #7e8b9c; }
+.dish-editor .managed-image { height: calc(var(--staff-unit) * 180); }
+.dish-editor .image-actions { min-height: calc(var(--staff-unit) * 56); line-height: 1.5; }
+.dish-editor .pending-image-item { border-style: dashed; }
+.dish-editor .package-header { align-items: flex-start; }
+.dish-editor .package-group { border: calc(var(--staff-unit) * 2) solid #dce3ec; background: #f8fafc; }
+.dish-editor .package-group-header > input { min-width: 0; }
+.dish-editor .package-group-name, .dish-editor .package-price-input, .dish-editor .package-required-input { border-color: #dce3ec; background: #fff; color: #475569; }
+.dish-editor .package-required-row { flex-wrap: wrap; }
+.dish-editor .package-option { background: #fff; border: calc(var(--staff-unit) * 2) solid #dce3ec; }
+.dish-editor .package-option-price-row { flex-wrap: wrap; gap: calc(var(--staff-unit) * 8); }
+.dish-editor .package-option-price-row switch { margin-left: auto; }
+.dish-editor .package-option-placeholder-active { outline-color: #1677ff; }
+.editor-footer { flex-shrink: 0; padding: calc(var(--staff-unit) * 16) calc(var(--staff-unit) * 26) calc(calc(var(--staff-unit) * 22) + env(safe-area-inset-bottom)); border-top: 1px solid #e2e8f0; background: #fff; }
+.editor-save-hint { color: #94a3b8; font-size: calc(var(--staff-unit) * 21); line-height: 1.6; }
+.dish-editor .form-actions { margin-top: calc(var(--staff-unit) * 12); gap: calc(var(--staff-unit) * 16); }
+.staff-page .dish-editor .cancel-form-button, .staff-page .dish-editor .submit-form-button { min-width: 0; border-radius: calc(var(--staff-unit) * 14); font-size: calc(var(--staff-unit) * 27); line-height: 2.8; }
+.dish-editor .cancel-form-button { background: #f1f5f9; color: #718096; }
+.dish-editor .submit-form-button { background: #1677ff; color: #fff; }
+.dish-editor button::after { border: none; }
+.dish-editor button[disabled] { background: #e7edf5; color: #a1adbc; }
+
+/* 编辑器附属的选菜弹窗与拖动浮层沿用相同的蓝色反馈。 */
+.staff-merchant-dishes .package-option-drag-mirror { border-color: #1677ff; }
+.staff-merchant-dishes .package-dish-picker-panel { border: calc(var(--staff-unit) * 2) solid #CBD5E1; }
+.staff-merchant-dishes .package-dish-card { border-color: #e2e8f0; background: #fff; }
+.staff-merchant-dishes .package-dish-selected { border-color: #1677ff; background: #f1f7ff; }
+.staff-merchant-dishes .package-dish-selected .package-dish-check { border-color: #1677ff; background: #1677ff; }
+.staff-merchant-dishes .package-dish-confirm { border-radius: calc(var(--staff-unit) * 14); background: #1677ff; }

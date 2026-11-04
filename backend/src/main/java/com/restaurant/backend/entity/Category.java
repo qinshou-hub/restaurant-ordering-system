@@ -7,7 +7,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-public class Category {
+public class Category extends com.restaurant.backend.restaurant.RestaurantOwned {
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

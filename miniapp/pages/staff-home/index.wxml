@@ -1,0 +1,7 @@
+<view class="role-page {{staffWide ? 'wide' : ''}}">
+  <view class="role-hero"><view class="role-eyebrow">门店协作 · 岗位工作区</view><view class="role-title">{{user.staffRoleName || '员工'}}工作台</view><view class="role-hero-hint">按岗位聚焦操作，让现场协作更清晰</view><view class="role-hero-meta"><text>{{user.restaurantName || '本餐厅'}}</text><text>{{user.nickname || '正在读取账号'}}</text></view></view>
+  <view class="role-error" wx:if="{{error}}">{{error}}</view><view wx:if="{{loading}}">正在验证岗位…</view>
+  <view class="role-card" wx:if="{{user && !user.staffRole}}">账号已分配餐厅，尚未分配岗位。请联系店长或平台管理员；重新进入此页可刷新权限。</view>
+  <view class="role-section-heading" wx:if="{{items.length}}"><text>岗位功能</text><text class="role-muted">{{items.length}} 项可用</text></view>
+  <view class="role-grid"><view class="role-card role-function" wx:for="{{items}}" wx:key="url" data-index="{{index}}" bindtap="open"><view class="role-function-icon">{{index + 1}}</view><view class="role-function-copy"><view class="role-title">{{item.title}}</view><view class="role-muted">{{item.description}}</view></view><text class="role-arrow">›</text></view></view>
+</view>

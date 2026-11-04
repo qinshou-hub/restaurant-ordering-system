@@ -8,7 +8,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @Entity
-public class Dish {
+public class Dish extends com.restaurant.backend.restaurant.RestaurantOwned {
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)

@@ -1,0 +1,66 @@
+<!-- 商家工作台：经营入口与本机功能排序。 -->
+<view class="page staff-page staff-merchant-home {{pickupWorkspace ? 'pickup-workspace' : ''}} {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+  <view class="state-box" wx:if="{{loading}}">正在加载商家工作台……</view>
+  <view class="state-box" wx:elif="{{errorMessage}}">
+    <text class="error-text">{{errorMessage}}</text>
+    <button class="retry-button" size="mini" bindtap="retryLoad">重新验证</button>
+  </view>
+  <view wx:else>
+    <view class="welcome-card">
+      <view class="hero-copy"><view class="welcome-label">{{workspaceLabel}}</view><view class="welcome-title">{{workspaceTitle}}</view><view class="welcome-description">{{workspaceDescription}}</view></view>
+      <view class="welcome-description" wx:if="{{user.restaurantId}}">当前餐厅：{{user.restaurantName || '名称暂不可用'}}</view>
+      <view class="hero-account" wx:if="{{user}}"><view class="account-label">当前登录</view><view class="merchant-name">{{user.nickname || '商家用户'}}</view><view class="role-text"><view class="role-dot"></view>{{user.roleName || '商家'}}账号</view></view>
+    </view>
+    <view class="pickup-flow" wx:if="{{pickupWorkspace}}">
+      <view class="pickup-flow-title">取餐订单处理流程</view>
+      <view class="pickup-flow-steps"><view>1 · 付款待接单</view><text>›</text><view>2 · 接单制作</view><text>›</text><view>3 · 完成后凭号取餐</view></view>
+      <view class="pickup-flow-note">无需桌号；交付餐品前，请核对取餐号与菜品。</view>
+    </view>
+    <view class="pickup-flow" wx:if="{{user.staffRole === 'OWNER' || user.staffRole === 'MANAGER'}}">
+      <button bindtap="staffManagement">员工与岗位管理</button>
+      <button bindtap="kitchen" wx:if="{{user.restaurantOrderMode === 0}}">后厨制作看板</button>
+      <view class="management-hint">当前岗位：{{user.staffRoleName}}</view>
+    </view>
+    <view class="management-heading">
+      <view><view class="section-title">经营管理</view><view class="management-hint">按使用习惯，自由排列功能入口</view></view>
+      <button class="sort-entry" bindtap="openFeatureSort" aria-label="功能排序">
+        <text>功能排序</text>
+        <view class="sort-symbol"><view></view><view></view><view></view></view>
+      </button>
+    </view>
+    <view class="function-grid">
+      <view class="function-card" wx:for="{{features}}" wx:key="id" data-id="{{item.id}}" bindtap="goToFunction">
+        <view class="function-icon {{item.color}}">{{item.icon}}</view>
+        <view class="function-content">
+          <view class="function-name">{{item.name}}</view>
+          <view class="function-description">{{item.description}}</view>
+        </view>
+        <view class="function-arrow">›</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 拖动期间不进入功能页面；保存后才应用新顺序。 -->
+  <view class="management-hint" bindtap="goDiningHistory">查看本餐厅历史堂食账单 ›</view>
+  <view wx:if="{{sorting}}" class="feature-sort-mask" catchtap="cancelFeatureSort" catchtouchmove="stopSortTouch">
+    <view class="feature-sort-panel" catchtap="stopSortTouch">
+      <view class="sort-heading"><text>功能排序</text><button class="sort-reset" bindtap="resetFeatureSort">恢复默认</button></view>
+      <view class="sort-tip">{{sortColumns > 1 ? '按住功能卡片左右、上下拖动，其他功能实时让位' : '按住功能卡片上下拖动，其他功能实时让位'}}</view>
+      <movable-area class="sort-area" style="height: {{sortAreaHeight}}px;">
+        <!-- 提高原生缓动速度，缩短邻卡让位的拖尾；当前拖动卡片仍关闭动画。 -->
+        <movable-view wx:for="{{sortRows}}" wx:key="id" class="sort-row {{sortDraggingId === item.id ? 'sort-row-active' : ''}}"
+          style="height: {{sortRowHeight}}px; width: {{sortColumnWidth}}px;" direction="{{sortColumns > 1 ? 'all' : 'vertical'}}" x="{{item.x}}" y="{{item.y}}"
+          inertia="{{false}}" out-of-bounds="{{false}}" animation="{{sortDraggingId !== item.id}}" damping="{{35}}" data-id="{{item.id}}"
+          bindtouchstart="startFeatureDrag" bindchange="moveFeatureDrag" bindtouchend="finishFeatureDrag" bindtouchcancel="cancelFeatureDrag">
+          <view class="sort-row-inner">
+            <view class="function-icon sort-mini-icon {{item.color}}">{{item.icon}}</view>
+            <text class="sort-row-name">{{item.name}}</text><text class="sort-grip">☰</text>
+          </view>
+        </movable-view>
+      </movable-area>
+      <view class="sort-error" wx:if="{{sortError}}">{{sortError}}</view>
+      <view class="sort-local-tip">点击保存后生效；仅保存在当前设备，按账号、餐厅和经营模式分别记录</view>
+      <view class="sort-actions"><button bindtap="cancelFeatureSort">取消</button><button class="sort-save" bindtap="saveFeatureSort">保存</button></view>
+    </view>
+  </view>
+</view>

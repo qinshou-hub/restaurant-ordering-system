@@ -1,12 +1,16 @@
 <!-- 订单确认：页面结构与事件绑定，行为实现见同目录 JS。 -->
-<view class="page">
+<view class="page customer-page confirm-page">
+<view class="customer-heading"><view class="customer-title">确认订单</view><view class="customer-subtitle">核对菜品、用餐方式和备注后提交</view></view>
 
 <!-- 菜品明细 -->
 <view class="section">
 
-  <view class="section-title">
-    菜品明细
+  <view class="section-heading">
+    <view class="section-title">菜品明细</view>
+    <view class="section-badge">共 {{checkoutData.totalCount}} 份</view>
   </view>
+
+  <view class="dish-table-heading"><view>菜品</view><view class="quantity-column">数量</view><view class="amount-column">小计</view></view>
 
   <view
     class="dish-item"
@@ -14,35 +18,25 @@
     wx:key="cartKey"
   >
 
-    <view class="dish-info">
-      <text class="dish-name">
-        {{item.name}}
-      </text>
-
-      <view class="package-selection" wx:if="{{item.dishType === 'PACKAGE'}}">
-        <view class="package-selection-row" wx:for="{{item.packageSelections}}" wx:key="optionId" wx:for-item="selection">
-          <text class="package-group-name">{{selection.groupName}}：</text>
-          <text class="package-dish-name">{{selection.dishName}}</text>
-          <text class="package-dish-quantity" wx:if="{{selection.quantity > 1}}">×{{selection.quantity}}</text>
-        </view>
-      </view>
+    <view class="dish-row-main">
+      <view class="dish-name">{{item.name}}</view>
+      <view class="dish-quantity">×{{item.quantity}}</view>
+      <view class="dish-subtotal">¥{{item.subtotal}}</view>
     </view>
 
-    <view class="dish-side">
-      <text class="dish-quantity">× {{item.quantity}}</text>
-      <text class="dish-subtotal">¥{{item.subtotal}}</text>
+    <view class="package-selection" wx:if="{{item.dishType === 'PACKAGE'}}">
+      <view class="package-selection-row" wx:for="{{item.packageSelections}}" wx:key="optionId" wx:for-item="selection">
+        <view class="package-group-name">{{selection.groupName}}：</view>
+        <view class="package-dish-name">{{selection.dishName}}</view>
+        <view class="package-dish-quantity" wx:if="{{selection.quantity > 1}}">×{{selection.quantity}}</view>
+      </view>
     </view>
 
   </view>
 
   <view class="summary-row">
-    <text>
-      共 {{checkoutData.totalCount}} 件
-    </text>
-
-    <text class="total-price">
-      合计 ¥{{checkoutData.totalPrice}}
-    </text>
+    <view class="summary-label">菜品合计</view>
+    <view class="total-price">¥{{checkoutData.totalPrice}}</view>
   </view>
 
 </view>
@@ -101,9 +95,7 @@
   wx:if="{{restaurantConfig}}"
 >
 
-  <view class="section-title">
-    用餐方式
-  </view>
+  <view class="section-heading"><view class="section-title">用餐方式</view><view class="section-hint">请选择一种</view></view>
 
   <view class="type-list">
 
@@ -114,12 +106,10 @@
       bindtap="selectOrderType"
     >
 
-      <view class="type-name">
-        到店取餐
-      </view>
+      <view class="type-name"><view class="type-radio"></view><view>到店取餐</view></view>
 
       <view class="type-description">
-        {{pickupOrderSupported ? '后端自动生成取餐号' : '当前餐厅未开启到店取餐'}}
+        {{pickupOrderSupported ? '下单后为您生成取餐号' : '当前餐厅未开启到店取餐'}}
       </view>
 
     </view>
@@ -131,12 +121,10 @@
       bindtap="selectOrderType"
     >
 
-      <view class="type-name">
-        桌号点餐
-      </view>
+      <view class="type-name"><view class="type-radio"></view><view>桌号点餐</view></view>
 
       <view class="type-description">
-        {{!tableOrderSupported ? '当前餐厅未开启桌号点餐' : (hasTable ? '已验证扫码餐桌' : '需要扫描餐桌二维码')}}
+        {{!tableOrderSupported ? '当前餐厅未开启桌号点餐' : (hasTable ? '已确认扫码餐桌' : '需要扫描餐桌二维码')}}
       </view>
 
     </view>
@@ -166,13 +154,17 @@
     </view>
 
     <view class="table-verified">
-      ✓ 已通过后端验证
+      ✓ 餐桌已确认
     </view>
 
   </view>
 
   <view class="table-tip">
     餐桌由扫码自动识别，顾客不能手工修改。
+  </view>
+  <view wx:if="{{restaurantConfig.orderMode === 0}}">
+    <view class="table-tip">{{diningReady ? '已加入当次用餐，提交后等待服务员核对；接单后才制作，餐后统一结账。' : '请扫描餐桌二维码加入本桌后再提交菜品，无需输入入桌码。'}}</view>
+    <button size="mini" bindtap="joinDining">{{diningReady ? '查看本桌账单' : '加入本桌用餐'}}</button>
   </view>
 
 </view>
@@ -196,13 +188,12 @@
 <!-- 备注 -->
 <view class="section">
 
-  <view class="section-title">
-    订单备注
-  </view>
+  <view class="section-heading"><view class="section-title">订单备注</view><view class="section-hint">选填</view></view>
 
   <textarea
     class="remark-input"
     placeholder="例如：少辣、不要香菜"
+    placeholder-class="remark-placeholder"
     maxlength="200"
     value="{{remark}}"
     bindinput="inputRemark"
@@ -221,24 +212,17 @@
 <view class="submit-bar">
 
   <view class="submit-total">
-
-    <text class="submit-total-label">
-      合计
-    </text>
-
-    <text class="submit-total-price">
-      ¥{{checkoutData.totalPrice}}
-    </text>
-
+    <view class="submit-count">共 {{checkoutData.totalCount}} 份</view>
+    <view class="submit-total-main"><view class="submit-total-label">合计</view><view class="submit-total-price">¥{{checkoutData.totalPrice}}</view></view>
   </view>
 
   <button
     class="submit-button"
     loading="{{submitting}}"
-    disabled="{{submitting || configLoading || !canSubmit}}"
+    disabled="{{submitting || configLoading || !canSubmit || (restaurantConfig.orderMode === 0 && !diningReady)}}"
     bindtap="submitOrder"
   >
-    {{configLoading ? '读取设置中……' : (canSubmit ? (submitting ? '提交中……' : '提交订单') : '当前不可下单')}}
+    {{configLoading ? '读取设置中……' : (canSubmit ? (submitting ? '提交中……' : (restaurantConfig.orderMode === 0 ? '提交本次菜品' : '提交订单')) : '当前不可下单')}}
   </button>
 
 </view>

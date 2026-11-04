@@ -230,6 +230,9 @@ public class CategoryService {
     }
 
     normalizedName = String.join("\n", lines);
+    if ("买过".equals(removeLineBreaks(normalizedName))) {
+      throw new BusinessException("买过是系统专属分类，不能手动设置");
+    }
 
     if (calculateDisplayWidth(normalizedName) > 16) {
 

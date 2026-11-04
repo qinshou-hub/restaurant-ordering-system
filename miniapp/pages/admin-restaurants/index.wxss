@@ -1,0 +1,4 @@
+@import "../../styles/admin.wxss";
+.location-scroll{width:100%;max-width:640px;height:80vh;background:#fff;border-radius:20px}.location-scroll .editor{max-height:none;overflow:visible}
+.staff-wide .restaurants-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.restaurants-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.restaurants-grid .card{margin:0}.mode{color:#1677ff;margin:14px 0}.shade{position:fixed;inset:0;background:rgba(20,33,52,.45);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}.editor{background:#fff;border:1px solid #cbd5e1;border-radius:20px;padding:24px;box-sizing:border-box;width:100%;max-width:640px;max-height:85vh;overflow:auto}.status-row,.actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px}.actions button{flex:1;margin:0}.title{line-height:1.5}

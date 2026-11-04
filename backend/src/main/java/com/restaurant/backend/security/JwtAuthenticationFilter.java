@@ -65,6 +65,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       User user = userRepository.findById(userId).orElse(null);
 
       if (user != null) {
+        if (Integer.valueOf(1).equals(user.getRole())
+            && Boolean.FALSE.equals(user.getStaffEnabled())) {
+          response.setStatus(403);
+          response.setContentType("application/json;charset=UTF-8");
+          response.getWriter().write("{\"code\":403,\"message\":\"员工账号已停用\",\"data\":null}");
+          return;
+        }
 
         String authority = UserRole.getAuthority(user.getRole());
 

@@ -1,7 +1,6 @@
 package com.restaurant.backend.controller;
 
 import com.restaurant.backend.common.Result;
-import com.restaurant.backend.dto.RestaurantConfigDTO;
 import com.restaurant.backend.dto.RestaurantConfigVO;
 import com.restaurant.backend.service.RestaurantConfigService;
 import org.springframework.web.bind.annotation.*;
@@ -26,16 +25,5 @@ public class RestaurantConfigController {
   public Result<RestaurantConfigVO> get() {
 
     return Result.success(service.getConfig());
-  }
-
-  /**
-   * 商家修改餐厅配置。
-   *
-   * <p>PUT /api/config
-   */
-  @PutMapping
-  public Result<RestaurantConfigVO> update(@RequestBody RestaurantConfigDTO dto) {
-
-    return Result.success(service.updateConfig(dto));
   }
 }

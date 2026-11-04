@@ -4,12 +4,11 @@ import com.restaurant.backend.entity.Dish;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface DishRepository extends JpaRepository<Dish, Long> {
+public interface DishRepository extends RestaurantOwnedRepository<Dish> {
 
   /**
    * 顾客查询全部真正可见的菜品。
@@ -21,7 +20,7 @@ public interface DishRepository extends JpaRepository<Dish, Long> {
             select d
             from Dish d
             join fetch d.category
-            where d.status = 1
+            where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and d.status = 1
               and d.category.status = 1
             order by d.id asc
             """)
@@ -36,7 +35,7 @@ public interface DishRepository extends JpaRepository<Dish, Long> {
       """
             select d
             from Dish d
-            where d.category.id = :categoryId
+            where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and d.category.id = :categoryId
               and d.status = 1
               and d.category.status = 1
             order by d.id asc
@@ -53,7 +52,7 @@ public interface DishRepository extends JpaRepository<Dish, Long> {
             select d
             from Dish d
             join fetch d.category c
-            where d.id = :id
+            where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and d.id = :id
               and d.status = 1
               and c.status = 1
             """)
@@ -70,7 +69,7 @@ public interface DishRepository extends JpaRepository<Dish, Long> {
             select d
             from Dish d
             join fetch d.category c
-            where d.id in :ids
+            where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and d.id in :ids
               and d.status = 1
               and c.status = 1
             """)
@@ -86,7 +85,7 @@ public interface DishRepository extends JpaRepository<Dish, Long> {
             select d
             from Dish d
             left join fetch d.category
-            where d.id = :id
+            where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and d.id = :id
             """)
   Optional<Dish> findManagerDetailById(@Param("id") Long id);
 
@@ -96,10 +95,12 @@ public interface DishRepository extends JpaRepository<Dish, Long> {
       """
             select d
             from Dish d
-            where d.id = :id
+            where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} and d.id = :id
             """)
   Optional<Dish> findByIdForImageUpdate(@Param("id") Long id);
 
   /** 商家查询全部菜品。 */
+  @Query(
+      "select d from Dish d where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} order by d.id")
   List<Dish> findAllByOrderByIdAsc();
 }

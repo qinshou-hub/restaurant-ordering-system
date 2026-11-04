@@ -1,0 +1,17 @@
+/* 页面级共用视觉规范；仅命名空间类和原生主按钮，不改业务状态色。 */
+page{--ui-primary:#1677ff;--ui-border:#cbd5e1;--ui-ink:#263445;--ui-muted:#8795a6;--ui-surface:#f5f7fa}
+button[type="primary"]{background:#1677ff;color:#fff}
+button[type="primary"]::after{border:none}
+button[type="primary"][disabled]{background:#e7edf5;color:#9aa8bb}
+.ui-editor-header{display:flex;align-items:flex-start;gap:12px;flex-shrink:0;padding:20px 22px;border-bottom:1px solid #edf1f5;background:#fff}
+.ui-editor-icon{display:flex;align-items:center;justify-content:center;width:42px;height:42px;flex-shrink:0;border-radius:12px;background:#edf5ff;color:#1677ff;font-size:21px;font-weight:700}
+.ui-editor-heading{flex:1;min-width:0}.ui-editor-eyebrow{font-size:12px;line-height:1.6;color:#1677ff;margin-bottom:3px}
+.ui-editor-subtitle{font-size:13px;line-height:1.7;color:#8795a6;margin-top:5px}
+button.ui-editor-close{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:34px;height:34px;min-height:34px;margin:0;padding:0;border-radius:10px;background:#f1f5f9;color:#71839c;font-size:24px;line-height:1}
+.ui-editor-close::after{border:none}.ui-editor-content{padding:18px 22px;background:#f8fafc}
+.ui-section{padding:16px;background:#fff;border:1px solid #e2e8f0;border-radius:14px}
+.ui-field-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;font-size:14px;font-weight:600;color:#334155}.ui-required{color:#e26454;margin-left:5px}.ui-counter{font-size:12px;color:#94a3b8;font-weight:400;white-space:nowrap}
+.ui-note{padding:12px 14px;background:#edf5ff;border:1px solid #dce9fa;border-radius:12px;color:#71839c;font-size:12px;line-height:1.8;margin-top:14px}.ui-note-title{font-weight:600;color:#3d73ad;margin-bottom:4px}
+.ui-empty{box-sizing:border-box;padding:30px 20px;background:#fff;border:1px dashed #cbd5e1;border-radius:16px;text-align:center;color:#8795a6;font-size:14px;line-height:1.8;margin:16px 0}.ui-empty-symbol{margin:0 auto 12px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#edf5ff;color:#1677ff;font-size:24px}.ui-empty-title{font-size:16px;color:#475569;font-weight:600;margin-bottom:5px}
+.ui-chip{display:inline-block;border:1px solid #dae6f7;border-radius:20px;background:#edf5ff;color:#1677ff;padding:4px 10px;font-size:12px;white-space:nowrap}
+.ui-page-heading{margin-bottom:18px}.ui-page-title{font-size:22px;font-weight:700;color:#263445;line-height:1.5}.ui-page-subtitle{font-size:13px;color:#8795a6;line-height:1.8;margin-top:6px}

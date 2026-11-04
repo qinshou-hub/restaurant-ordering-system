@@ -1,0 +1,35 @@
+<view class="admin-page staff-page {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit:{{staffUnit}}px">
+  <view class="card"><view class="title">餐厅与经营模式</view><view class="muted">平台统一管理；同店多个商家共享菜单、餐桌与订单。</view><button class="primary" bindtap="add" disabled="{{!ready || saving}}">＋ 新建餐厅</button></view>
+  <view class="notice" wx:if="{{error}}">{{error}}</view>
+  <view class="restaurants-grid"><view class="card" wx:for="{{items}}" wx:key="id">
+    <view class="title">{{item.name}}</view><view class="muted">餐厅 #{{item.id}} · {{item.status === 1 ? '已启用' : '已停用'}}</view>
+    <view class="mode">{{item.orderMode === 2 ? '旧版混合模式（请选择专属模式）' : modeNames[item.orderMode]}}</view>
+    <button data-id="{{item.id}}" bindtap="editLocation" disabled="{{saving}}">设置到店定位范围</button>
+    <button data-id="{{item.id}}" bindtap="appointOwner" disabled="{{saving || item.status !== 1}}">指定 / 交接店长</button>
+    <button data-id="{{item.id}}" bindtap="edit" disabled="{{saving}}">编辑餐厅与模式</button>
+  </view></view>
+  <view class="notice">桌号模式支持开台入桌、多次加菜与餐后统一结账。切换前必须结束现有用餐并处理未完成旧订单，历史订单不会自动合并或送厨。</view>
+  <view class="shade" wx:if="{{editing}}">
+    <view class="editor">
+      <view class="title">{{editId ? '编辑餐厅' : '新建餐厅'}}</view>
+      <view class="muted">餐厅名称</view><input class="field" value="{{name}}" maxlength="100" bindinput="name" disabled="{{saving}}" placeholder="请输入餐厅名称"/>
+      <view class="muted">经营模式</view><picker range="{{modeNames}}" value="{{mode}}" bindchange="mode" disabled="{{saving}}"><view class="field">{{modeNames[mode] || '请选择经营模式'}} ›</view></picker>
+      <view class="status-row"><text>启用餐厅</text><switch checked="{{status === 1}}" bindchange="status" disabled="{{saving}}" color="#1677ff"/></view>
+      <view class="notice" wx:if="{{error}}">{{error}}</view>
+      <view class="actions"><button bindtap="close" disabled="{{saving}}">取消</button><button class="primary" bindtap="save" loading="{{saving}}" disabled="{{saving}}">保存配置</button></view>
+    </view>
+  </view>
+  <view class="shade" wx:if="{{locationEditing}}">
+    <scroll-view class="location-scroll" scroll-y><view class="editor">
+      <view class="title">餐厅 #{{locationId}} · 到店定位范围</view>
+      <view class="muted">仅平台管理员可配置。请标记真实门店中心；使用GCJ-02坐标，默认150米。</view>
+      <button bindtap="chooseLocation" disabled="{{saving}}">地图选择门店位置</button>
+      <view class="muted" wx:if="{{locationName}}">{{locationName}}</view>
+      <view class="muted">纬度（-90至90）</view><input class="field" type="text" value="{{latitude}}" bindinput="latitude" disabled="{{saving}}" placeholder="纬度，不是地址"/>
+      <view class="muted">经度（-180至180）</view><input class="field" type="text" value="{{longitude}}" bindinput="longitude" disabled="{{saving}}" placeholder="经度"/>
+      <view class="muted">允许范围（50至300米）</view><input class="field" type="number" value="{{radius}}" bindinput="radius" disabled="{{saving}}"/>
+      <view class="notice" wx:if="{{error}}">{{error}}</view>
+      <view class="actions"><button bindtap="closeLocation" disabled="{{saving}}">取消</button><button class="primary" bindtap="saveLocation" disabled="{{saving}}" loading="{{saving}}">保存位置与范围</button></view>
+    </view></scroll-view>
+  </view>
+</view>

@@ -1,0 +1,44 @@
+<!-- 数据来自真实销售统计，空数据不展示虚构趋势或环比。 -->
+<view class="page staff-page staff-merchant-dashboard {{staffWide ? 'staff-wide' : ''}}" style="--staff-unit: {{staffUnit}}px;">
+  <view class="dashboard-toolbar">
+    <view class="dashboard-heading"><view><view class="title">销售概览</view><view class="subtitle">查看门店销售与菜品表现</view></view><button class="refresh-button" size="mini" disabled="{{loading}}" bindtap="retryLoad">{{loading ? '统计中…' : '刷新数据'}}</button></view>
+    <view class="periods"><view wx:for="{{periods}}" wx:key="days" class="period {{days === item.days ? 'active' : ''}}" data-days="{{item.days}}" bindtap="selectPeriod">{{item.label}}</view></view>
+  </view>
+  <view wx:if="{{loading}}" class="state">正在统计销售数据…</view>
+  <view wx:elif="{{errorMessage}}" class="state"><view>{{errorMessage}}</view><button size="mini" bindtap="retryLoad">重新加载</button></view>
+  <view wx:elif="{{report}}">
+    <view class="range"><view class="range-dot"></view><text>{{report.rangeText}} · 北京时间</text></view>
+    <view class="metrics">
+      <view class="metric main"><view class="label">销售额</view><view class="value"><text class="currency">¥</text>{{report.amountText}}</view><view class="metric-note">统计区间内的订单金额</view></view>
+      <view class="metric"><view class="label">销售订单</view><view class="value">{{report.orderCount}}<text class="unit">单</text></view><view class="metric-note">已支付、制作中及已完成</view></view>
+      <view class="metric"><view class="label">售出数量</view><view class="value">{{report.quantity}}<text class="unit">份</text></view><view class="metric-note">套餐按一份商品计入</view></view>
+      <view class="metric"><view class="label">订单均额</view><view class="value">{{report.averageText}}<text class="unit">元/单</text></view><view class="metric-note">销售额 ÷ 销售订单数</view></view>
+    </view>
+    <view wx:if="{{report.legacyItemCount > 0}}" class="legacy">{{report.legacyItemCount}} 条历史明细未保存分类，已按菜品当前分类归集。</view>
+    <view class="rankings">
+      <view class="card">
+        <view class="card-heading"><view class="heading">菜品销量排行</view><view class="count-badge">{{report.dishes.length}} 项</view></view>
+        <view class="hint">按售出数量排序 · 金额为对应销售额</view>
+        <view wx:if="{{!report.dishes.length}}" class="empty">该时间段暂无菜品销售记录</view>
+        <view class="row" wx:for="{{report.dishes}}" wx:key="key">
+          <view class="row-top"><view class="rank rank-{{item.rank <= 3 ? item.rank : 'normal'}}">{{item.rank}}</view><view class="name">{{item.name}}</view><view class="amount">¥{{item.amountText}}</view></view>
+          <view class="row-bottom"><view class="track"><view class="bar" style="{{item.barStyle}}"></view></view><view class="quantity">{{item.quantity}} 份</view></view>
+        </view>
+      </view>
+      <view class="card">
+        <view class="card-heading"><view class="heading">分类销售汇总</view><view class="count-badge">{{report.categories.length}} 类</view></view>
+        <view class="hint">汇总分类销量与金额 · 展示销量占比</view>
+        <view wx:if="{{!report.categories.length}}" class="empty">该时间段暂无分类销售记录</view>
+        <view class="row" wx:for="{{report.categories}}" wx:key="key">
+          <view class="row-top"><view class="category-dot"></view><view class="name">{{item.name}}</view><view class="amount">¥{{item.amountText}}</view></view>
+          <view class="category-share">占分类总销量 {{item.shareText}}%</view>
+          <view class="row-bottom"><view class="track"><view class="bar category-bar" style="{{item.barStyle}}"></view></view><view class="quantity">{{item.quantity}} 份</view></view>
+        </view>
+      </view>
+    </view>
+    <view class="stat-notes">
+      <view class="stat-toggle" bindtap="toggleStatNotes"><text>统计口径说明</text><text>{{showStatNotes ? '收起 ∧' : '查看 ∨'}}</text></view>
+      <view class="note" wx:if="{{showStatNotes}}">近一日／星期／月分别为最近24小时／7天／30天。按下单时间统计已支付、制作中和已完成订单，排除待支付和已取消订单；开发环境的模拟支付订单也会计入。销售额不等于实际到账金额。套餐计为一份商品，不重复计算内部选项。条形长度以各列表的最高销量为基准；分类占比按分类列表总销量计算。没有销售订单时，订单均额显示“—”。</view>
+    </view>
+  </view>
+</view>

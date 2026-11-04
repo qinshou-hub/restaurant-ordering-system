@@ -7,9 +7,11 @@ import com.restaurant.backend.exception.BusinessException;
 import com.restaurant.backend.repository.RestaurantTableRepository;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
+@org.springframework.transaction.annotation.Transactional
 public class RestaurantTableService {
 
   private static final int STATUS_DISABLED = 0;
@@ -70,7 +72,7 @@ public class RestaurantTableService {
 
     table.setStatus(STATUS_ENABLED);
 
-    RestaurantTable saved = repository.save(table);
+    RestaurantTable saved = saveTable(table);
 
     return convertVO(saved);
   }
@@ -85,8 +87,7 @@ public class RestaurantTableService {
 
     validateDTO(dto);
 
-    RestaurantTable table =
-        repository.findById(id).orElseThrow(() -> new BusinessException("餐桌不存在"));
+    RestaurantTable table = getTableEntity(id);
 
     String normalizedCode = normalizeTableCode(dto.getTableCode());
 
@@ -101,7 +102,7 @@ public class RestaurantTableService {
 
     table.setTableName(normalizeTableName(dto.getTableName()));
 
-    RestaurantTable saved = repository.save(table);
+    RestaurantTable saved = saveTable(table);
 
     return convertVO(saved);
   }
@@ -141,6 +142,24 @@ public class RestaurantTableService {
   }
 
   /** 根据ID取得餐桌实体。 */
+  private RestaurantTable saveTable(RestaurantTable table) {
+    try {
+      // 在业务方法内执行约束校验，避免并发创建同一桌号时直到事务提交才变成通用500。
+      return repository.saveAndFlush(table);
+    } catch (DataIntegrityViolationException error) {
+      for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+        if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint
+            && constraint.getConstraintName() != null
+            && constraint
+                .getConstraintName()
+                .toLowerCase(Locale.ROOT)
+                .contains("uk_restaurant_table_code"))
+          throw new BusinessException("餐桌编号已经存在，请使用本餐厅内其他编号");
+      }
+      throw error;
+    }
+  }
+
   private RestaurantTable getTableEntity(Long id) {
 
     if (id == null) {
@@ -148,7 +167,9 @@ public class RestaurantTableService {
       throw new BusinessException("餐桌ID不能为空");
     }
 
-    return repository.findById(id).orElseThrow(() -> new BusinessException("餐桌不存在"));
+    RestaurantTable table = repository.locked(id).orElseThrow(() -> new BusinessException("餐桌不存在"));
+    if (table.getActiveDiningBillId() != null) throw new BusinessException("餐桌正在用餐，请先结束当前账单再修改或停用");
+    return table;
   }
 
   /** 校验新增、修改参数。 */

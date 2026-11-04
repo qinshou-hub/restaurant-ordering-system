@@ -18,7 +18,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
   @Bean
   public SecurityFilterChain securityFilterChain(
-      HttpSecurity http, JwtAuthenticationFilter jwtFilter) throws Exception {
+      HttpSecurity http,
+      JwtAuthenticationFilter jwtFilter,
+      com.restaurant.backend.restaurant.RestaurantScopeFilter scopeFilter)
+      throws Exception {
     return http
         // JWT 由 Authorization 请求头携带，不使用 Cookie 会话。
         .csrf(csrf -> csrf.disable())
@@ -39,7 +42,11 @@ public class SecurityConfig {
                     .permitAll()
                     // 模拟登录控制器还受 dev & !prod 和配置开关双重限制。
                     .requestMatchers(
-                        HttpMethod.POST, "/api/users/mock-login", "/api/users/wx-login")
+                        HttpMethod.POST,
+                        "/api/users/mock-login",
+                        "/api/users/mock-staff/*",
+                        "/api/users/mock-fastfood-owner",
+                        "/api/users/wx-login")
                     .permitAll()
                     .requestMatchers(
                         HttpMethod.GET,
@@ -50,20 +57,33 @@ public class SecurityConfig {
                         "/api/dishes/*/package-selection",
                         "/api/config",
                         "/api/tables/code/**",
-                        "/uploads/dishes/**")
+                        "/uploads/dishes/**",
+                        "/api/restaurants")
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/users/me")
                     .authenticated()
                     // 顾客权限还需由业务层检查订单归属。
+                    .requestMatchers("/api/tables/manage/**")
+                    .hasRole("MERCHANT")
+                    .requestMatchers("/api/staff/**")
+                    .hasRole("MERCHANT")
+                    .requestMatchers("/api/dining/manage/**")
+                    .hasRole("MERCHANT")
+                    .requestMatchers("/api/dining/**")
+                    .hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.POST, "/api/orders")
                     .hasRole("CUSTOMER")
-                    .requestMatchers(HttpMethod.GET, "/api/orders/my")
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/orders/my",
+                        "/api/orders/bought",
+                        "/api/orders/*/reorder-preview")
                     .hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.PUT, "/api/orders/*/pay", "/api/orders/*/cancel")
                     .hasRole("CUSTOMER")
                     // 精确路由优先于订单详情通配路由，避免 /my 被商家规则覆盖。
                     .requestMatchers("/api/orders/manage", "/api/orders/manage/**")
-                    .hasAnyRole("MERCHANT", "ADMIN")
+                    .hasRole("MERCHANT")
                     .requestMatchers(
                         HttpMethod.GET,
                         "/api/orders/status/**",
@@ -71,9 +91,9 @@ public class SecurityConfig {
                         "/api/orders/recent",
                         "/api/orders",
                         "/api/orders/*")
-                    .hasAnyRole("MERCHANT", "ADMIN")
+                    .hasRole("MERCHANT")
                     .requestMatchers(HttpMethod.PUT, "/api/orders/*/accept", "/api/orders/*/finish")
-                    .hasAnyRole("MERCHANT", "ADMIN")
+                    .hasRole("MERCHANT")
                     // 菜品、图片、分类、餐桌和餐厅配置仅允许经营者维护。
                     .requestMatchers(
                         HttpMethod.GET,
@@ -82,8 +102,9 @@ public class SecurityConfig {
                         "/api/dishes/manage/*/package",
                         "/api/dishes/*/images",
                         "/api/categories",
+                        "/api/analytics/sales",
                         "/api/tables/manage")
-                    .hasAnyRole("MERCHANT", "ADMIN")
+                    .hasRole("MERCHANT")
                     .requestMatchers(
                         HttpMethod.POST,
                         "/api/dishes",
@@ -91,21 +112,20 @@ public class SecurityConfig {
                         "/api/categories",
                         "/api/tables",
                         "/api/ocr/recognize")
-                    .hasAnyRole("MERCHANT", "ADMIN")
+                    .hasRole("MERCHANT")
                     .requestMatchers(
-                        HttpMethod.PUT,
-                        "/api/dishes/**",
-                        "/api/categories/**",
-                        "/api/tables/**",
-                        "/api/config")
-                    .hasAnyRole("MERCHANT", "ADMIN")
+                        HttpMethod.PUT, "/api/dishes/**", "/api/categories/**", "/api/tables/**")
+                    .hasRole("MERCHANT")
                     .requestMatchers(HttpMethod.DELETE, "/api/dishes/*/images/*")
-                    .hasAnyRole("MERCHANT", "ADMIN")
+                    .hasRole("MERCHANT")
                     .requestMatchers("/api/admin/**")
                     .hasRole("ADMIN")
                     .anyRequest()
                     .denyAll())
         .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+        .addFilterAfter(
+            scopeFilter,
+            org.springframework.security.web.access.intercept.AuthorizationFilter.class)
         .build();
   }
 
@@ -115,6 +135,15 @@ public class SecurityConfig {
       JwtAuthenticationFilter filter) {
     FilterRegistrationBean<JwtAuthenticationFilter> registration =
         new FilterRegistrationBean<>(filter);
+    registration.setEnabled(false);
+    return registration;
+  }
+
+  @Bean
+  public FilterRegistrationBean<com.restaurant.backend.restaurant.RestaurantScopeFilter>
+      scopeFilterRegistration(com.restaurant.backend.restaurant.RestaurantScopeFilter filter) {
+    var registration =
+        new FilterRegistrationBean<com.restaurant.backend.restaurant.RestaurantScopeFilter>(filter);
     registration.setEnabled(false);
     return registration;
   }

@@ -1,3 +1,4 @@
+const staffLayout = require('../../utils/staff-layout');
 /** 分类管理：名称宽度校验、启停与拖动排序。 */
 const logger = require('../../utils/logger');
 
@@ -8,7 +9,14 @@ const categoryApi = require('../../utils/category');
 const categoryNameUtil = require('../../utils/category-name');
 
 Page({
+  onLoad: function () { staffLayout.update(this); },
+  onResize: function (event) { this.cancelCategoryDrag(); staffLayout.resize(this, event); },
+  onHide: function () { this.cancelCategoryDrag(); },
+  onUnload: function () { this.cancelCategoryDrag(); },
   data: {
+    staffUnit: 0.5,
+    staffWide: false,
+    staffColumns: 2,
     loading: false,
     errorMessage: '',
 
@@ -107,6 +115,7 @@ Page({
    * 统一处理分类列表。
    */
   handleCategoriesLoaded: function (categories) {
+    this.cancelCategoryDrag();
     const sourceCategories = Array.isArray(categories) ? categories : [];
 
     const normalizedCategories = sourceCategories.map(function (category) {
@@ -483,7 +492,8 @@ Page({
    * 从拖动手柄开始调整分类顺序。
    */
   startCategoryDrag: function (event) {
-    if (this.data.sorting || this.data.operatingId !== null) {
+    if (this.data.loading || this.data.formVisible || this.data.sorting ||
+        this.data.operatingId !== null || this.data.categoryDrag || this._categoryDragPending) {
       return;
     }
 
@@ -493,14 +503,23 @@ Page({
     if (!touch || !category) return;
 
     const that = this;
+    const sourceCategories = this.data.categories;
+    const sequence = (this._categoryDragSequence || 0) + 1;
+    this._categoryDragSequence = sequence;
+    this._categoryDragPending = true;
+    this._categoryDragTouch = touch;
     wx.createSelectorQuery()
       .selectAll('.category-card')
       .boundingClientRect(function (rects) {
+        // 测量返回前可能已经松手、离开页面或刷新列表，旧回调不能重新开启拖动。
+        if (sequence !== that._categoryDragSequence || !that._categoryDragPending) return;
+        that._categoryDragPending = false;
+        if (that.data.categories !== sourceCategories) return;
         const orderedRects = (rects || []).sort(function (left, right) {
           return Number(left.dataset.index) - Number(right.dataset.index);
         });
         const sourceRect = orderedRects[sourceIndex];
-        if (!sourceRect) return;
+        if (!sourceRect || orderedRects.length !== sourceCategories.length) return;
 
         that.setData({
           categoryDrag: {
@@ -509,7 +528,7 @@ Page({
             offsetX: touch.clientX - sourceRect.left,
             offsetY: touch.clientY - sourceRect.top,
             rects: orderedRects,
-            originalCategories: that.data.categories.map(function (item) {
+            originalCategories: sourceCategories.map(function (item) {
               return Object.assign({}, item, { dragX: 0, dragY: 0 });
             })
           },
@@ -522,7 +541,9 @@ Page({
             dropping: false
           }
         });
-        that.updateCategoryDragOffsets(sourceIndex, sourceIndex, orderedRects);
+        // 使用测量期间最新的位置，快速开始拖动时也不回跳到最初按下的位置。
+        if (that._categoryDragTouch) that.moveCategoryDrag({ touches: [that._categoryDragTouch] });
+        that._categoryDragTouch = null;
       })
       .exec();
   },
@@ -530,13 +551,21 @@ Page({
   moveCategoryDrag: function (event) {
     const drag = this.data.categoryDrag;
     const touch = event.touches && event.touches[0];
-    if (!drag || !touch) return;
+    if (!touch) return;
+    if (this._categoryDragPending) this._categoryDragTouch = touch;
+    if (!drag || !this.data.categoryDragMirror || this.data.categoryDragMirror.dropping) return;
 
     let targetIndex = drag.targetIndex;
     let shortest = Number.MAX_VALUE;
+    const left = touch.clientX - drag.offsetX;
+    const top = touch.clientY - drag.offsetY;
+    const sourceRect = drag.rects[drag.sourceIndex];
+    // 以卡片中心判断落点，避免抓住右上角手柄时误判成相邻分类。
+    const centerX = left + sourceRect.width / 2;
+    const centerY = top + sourceRect.height / 2;
     drag.rects.forEach(function (rect) {
-      const x = touch.clientX - (rect.left + rect.width / 2);
-      const y = touch.clientY - (rect.top + rect.height / 2);
+      const x = centerX - (rect.left + rect.width / 2);
+      const y = centerY - (rect.top + rect.height / 2);
       const distance = x * x + y * y;
       if (distance < shortest) {
         shortest = distance;
@@ -545,20 +574,19 @@ Page({
     });
 
     const updates = {
-      'categoryDragMirror.left': touch.clientX - drag.offsetX,
-      'categoryDragMirror.top': touch.clientY - drag.offsetY
+      'categoryDragMirror.left': left,
+      'categoryDragMirror.top': top
     };
+    // 必须在 setData 前比较目标，并在同一批更新中移动邻卡。
+    // setData 会同步更新 data；之后再比较 drag.targetIndex 会永远相等。
     if (targetIndex !== drag.targetIndex) {
       updates['categoryDrag.targetIndex'] = targetIndex;
+      Object.assign(updates, this.getCategoryDragOffsets(drag.sourceIndex, targetIndex, drag.rects));
     }
     this.setData(updates);
-
-    if (targetIndex !== drag.targetIndex) {
-      this.updateCategoryDragOffsets(drag.sourceIndex, targetIndex, drag.rects);
-    }
   },
 
-  updateCategoryDragOffsets: function (sourceIndex, targetIndex, rects) {
+  getCategoryDragOffsets: function (sourceIndex, targetIndex, rects) {
     const updates = {};
     rects.forEach(function (rect, index) {
       let destinationIndex = index;
@@ -571,12 +599,18 @@ Page({
       updates['categories[' + index + '].dragX'] = destination.left - rect.left;
       updates['categories[' + index + '].dragY'] = destination.top - rect.top;
     });
-    this.setData(updates);
+    return updates;
   },
 
-  finishCategoryDrag: function () {
+  finishCategoryDrag: function (event) {
+    if (this._categoryDragPending) return this.cancelCategoryDrag();
+    if (this.data.categoryDragMirror && this.data.categoryDragMirror.dropping) return;
+    if (event && event.changedTouches && event.changedTouches[0]) {
+      this.moveCategoryDrag({ touches: event.changedTouches });
+    }
     const drag = this.data.categoryDrag;
     if (!drag || !this.data.categoryDragMirror) return;
+    if (drag.sourceIndex === drag.targetIndex) return this.cancelCategoryDrag();
     const targetRect = drag.rects[drag.targetIndex];
     if (!targetRect) return this.cancelCategoryDrag();
 
@@ -587,8 +621,10 @@ Page({
     });
 
     const that = this;
-    setTimeout(function () {
-      const categories = that.data.categories.map(function (item) {
+    this._categoryDropTimer = setTimeout(function () {
+      that._categoryDropTimer = null;
+      if (that.data.categoryDrag !== drag) return;
+      const categories = drag.originalCategories.map(function (item) {
         return Object.assign({}, item, { dragX: 0, dragY: 0 });
       });
       const moved = categories.splice(drag.sourceIndex, 1)[0];
@@ -600,13 +636,20 @@ Page({
         categoryDragMirror: null
       });
 
-      if (drag.sourceIndex === drag.targetIndex) return;
       that.saveCategoryOrder(categories, drag.originalCategories);
-    }, 180);
+    }, 240);
   },
 
   cancelCategoryDrag: function () {
+    this._categoryDragSequence = (this._categoryDragSequence || 0) + 1;
+    this._categoryDragPending = false;
+    this._categoryDragTouch = null;
+    if (this._categoryDropTimer != null) {
+      clearTimeout(this._categoryDropTimer);
+      this._categoryDropTimer = null;
+    }
     const drag = this.data.categoryDrag;
+    if (!drag && !this.data.categoryDragMirror) return;
     this.setData({
       categories:
         drag && drag.originalCategories
