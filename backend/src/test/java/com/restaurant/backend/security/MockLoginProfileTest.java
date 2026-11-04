@@ -16,6 +16,9 @@ class MockLoginProfileTest {
               com.restaurant.backend.repository.UserRepository.class,
               () -> mock(com.restaurant.backend.repository.UserRepository.class))
           .withBean(
+              com.restaurant.backend.repository.RestaurantRepository.class,
+              () -> mock(com.restaurant.backend.repository.RestaurantRepository.class))
+          .withBean(
               jakarta.persistence.EntityManager.class,
               () -> mock(jakarta.persistence.EntityManager.class))
           .withUserConfiguration(
