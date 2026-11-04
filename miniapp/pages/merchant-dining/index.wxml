@@ -24,11 +24,13 @@
       <view class="error" wx:if="{{error}}">{{error}}</view>
       <view class="tag">{{selected.stateText}}</view><view class="bill-summary"><view><text>待确认</text><view class="pending">¥{{selected.pendingText}}</view></view><view><text>已接单应收</text><view class="receivable">¥{{selected.totalText}}</view></view><view><text>已确认收款</text><view class="received">¥{{selected.paidText}}</view></view></view>
       <view class="muted">顾客扫描固定餐桌二维码入桌。顾客入桌须通过到店定位；每批菜品仍必须现场核对后接单。</view>
+      <view class="batch-grid">
       <view class="batch" wx:for="{{selected.batches}}" wx:key="id" wx:for-item="batch">
         <view class="head"><view class="title">第 {{batch.number}} 批 · {{batch.stateText}}</view><button size="mini" data-id="{{batch.id}}" bindtap="serve" wx:if="{{permissions.SERVE && (batch.state === 'READY' || (batch.state === 'MAKING' && staffRole !== 'WAITER'))}}" disabled="{{busy}}">已完成上菜</button></view>
         <view class="buttons" wx:if="{{permissions.REVIEW && batch.state === 'PENDING'}}"><button size="mini" data-id="{{batch.id}}" bindtap="reviewSheet" disabled="{{busy}}">导出核对单</button><button size="mini" data-id="{{batch.id}}" bindtap="accept" class="primary" disabled="{{busy}}">核对完成 · 接单送厨</button><button size="mini" data-id="{{batch.id}}" bindtap="reject" disabled="{{busy}}">拒绝本批</button></view><view class="error" wx:if="{{batch.rejectionReason}}">拒绝原因：{{batch.rejectionReason}}</view><view class="muted">{{batch.timeText}} · 批次 #{{batch.id}}</view>
         <view class="line" wx:for="{{batch.lines}}" wx:key="id"><view class="line-head"><text>{{item.name}}</text><text>×{{item.quantity}} · ¥{{item.subtotalText}}</text></view><view class="muted" wx:if="{{item.options}}">{{item.options}}</view><view class="head"><view class="muted">已退 {{item.returnedQuantity}} 份 · 有效 {{item.remaining}} 份</view><button size="mini" data-id="{{item.id}}" data-batch="{{batch.id}}" bindtap="returnLine" disabled="{{busy}}" wx:if="{{permissions.RETURN && item.remaining > 0 && (batch.state === 'MAKING' || batch.state === 'READY' || batch.state === 'SERVED') && (selected.state === 'OPEN' || selected.state === 'LOCKED')}}">退菜</button></view></view>
         <view class="muted" wx:if="{{batch.remark}}">备注：{{batch.remark}}</view><view class="subtotal">{{batch.state === 'PENDING' ? '本批待确认金额' : (batch.state === 'REJECTED' ? '已拒绝，不计应收；原明细金额' : '本批有效金额')}} ¥{{batch.totalText}}</view>
+      </view>
       </view>
       <view class="muted" wx:if="{{!selected.batches.length}}">等待顾客提交第一批菜品。</view>
       <view class="buttons">
