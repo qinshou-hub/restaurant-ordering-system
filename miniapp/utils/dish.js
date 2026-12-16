@@ -150,6 +150,37 @@ function updateDish(dishId, dishData) {
   });
 }
 
+/** 下载菜品批量导入模板并校验服务器返回的文件名。 */
+function downloadImportTemplate() {
+  return requestUtil
+    .download({
+      url: '/api/dishes/manage/import/template',
+      includeFileName: true
+    })
+    .then(function (file) {
+      if (
+        !file.fileName ||
+        file.fileName.length > 100 ||
+        !/\.xlsx$/i.test(file.fileName) ||
+        /[\\/:*?"<>|\x00-\x1f\x7f]/.test(file.fileName)
+      ) {
+        requestUtil.removeTemporaryFile(file.filePath);
+        throw new Error('无法取得有效模板文件名，请重启后端后重试');
+      }
+      return file;
+    });
+}
+
+/** 上传填写后的 XLSX，由后端整批校验并原子导入。 */
+function importDishesFile(filePath) {
+  return requestUtil.upload({
+    url: '/api/dishes/manage/import',
+    filePath: filePath,
+    name: 'file',
+    errorMessage: '菜品导入请求中断，请检查网络后重试'
+  });
+}
+
 /**
  * 商家上架菜品。
  *
@@ -202,6 +233,10 @@ module.exports = {
   addDish: addDish,
 
   updateDish: updateDish,
+
+  downloadImportTemplate: downloadImportTemplate,
+
+  importDishesFile: importDishesFile,
 
   upDish: upDish,
 

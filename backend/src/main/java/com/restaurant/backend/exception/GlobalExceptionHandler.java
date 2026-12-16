@@ -30,17 +30,17 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(MissingServletRequestPartException.class)
   public ResponseEntity<Result<String>> handleMissingFile(
       MissingServletRequestPartException error) {
-    return response(HttpStatus.BAD_REQUEST, "请选择要上传的图片");
+    return response(HttpStatus.BAD_REQUEST, "请选择要上传的文件");
   }
 
   @ExceptionHandler(MaxUploadSizeExceededException.class)
   public ResponseEntity<Result<String>> handleMaxUploadSize(MaxUploadSizeExceededException error) {
-    return response(HttpStatus.PAYLOAD_TOO_LARGE, "图片大小不能超过5MB");
+    return response(HttpStatus.PAYLOAD_TOO_LARGE, "上传文件大小不能超过5MB");
   }
 
   @ExceptionHandler(MultipartException.class)
   public ResponseEntity<Result<String>> handleMultipart(MultipartException error) {
-    return response(HttpStatus.BAD_REQUEST, "图片上传失败，请重试");
+    return response(HttpStatus.BAD_REQUEST, "文件上传失败，请重试");
   }
 
   @ExceptionHandler(BusinessException.class)

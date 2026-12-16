@@ -29,7 +29,7 @@
 
 - 店长、经理、前台、后厨、服务员采用不同岗位权限。店长拥有经营管理与任命权限；经理不可任命店长/经理；前台负责堂食账单、看板与查询导出；后厨处理已接单批次；服务员开台、代点及现场核对。
 - 大型堂食和到店取餐使用配套的独立工作台；餐厅及经营模式由平台管理员统一配置。每个商家账号绑定一家餐厅，同店可有多个商家账号。
-- 店长/经理管理菜单分类、菜品、套餐、餐桌与平面布局；分类、功能入口支持排序。菜品录入支持图片文字识别辅助填表。
+- 店长/经理管理菜单分类、菜品、套餐、餐桌与平面布局；分类、功能入口支持排序。菜品录入支持图片文字识别辅助填表和模板批量导入。
 - 堂食数据看板区分已上菜份数、未结账金额和已收款；堂食账单查询与导出按总账单、批次及菜品明细提供对账数据。
 - 取餐订单管理、订单条件查询、Excel 导出及商家经营数据看板。旧单次订单保留原生命周期，不与堂食账单强行合并。
 
@@ -113,7 +113,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check-secrets.ps1
 - 微信真实动态小程序码需要正式账号和平台接口配置；开发阶段的二维码/扫码流程不能代表生产码已可用。
 - 堂食定位是辅助风控，不是不可伪造的到店证明；保留逐批现场核对和服务员代点。平台权限、门店坐标和隐私指引须上线前配置并真机验收。
 - 未接入在线收款、退款/冲正、拆分付款、库存扣减、出单打印机直连、消息推送或 POS 厂商协议。
-- Sprint 2 预留大模型能力：按偏好推荐菜品、批量导入菜单和商家 AI 助手；这些功能尚未实现。
+- Sprint 2 预留大模型能力：按偏好推荐菜品和商家 AI 助手；这些功能尚未实现。
 - 仓库尚未提供完整的一键部署、生产运维监控与从零建库方案；没有添加开源许可证，使用与再分发仍须获得项目所有者许可。
 
 ## 相关文档
@@ -121,4 +121,4 @@ powershell -ExecutionPolicy Bypass -File .\scripts\check-secrets.ps1
 - [堂食核对与接单](docs/dining-review.md) · [堂食定位](docs/dining-location.md) · [堂食升级](docs/dining-v2.md) · [餐厅平面布局](docs/dining-layout.md)
 - [多餐厅隔离](docs/multi-restaurant.md) · [买过与再来一单](docs/bought-reorder.md)
 - [订单查询与导出](docs/order-query-export.md) · [经营数据看板](docs/merchant-dashboard.md) · [管理员审计](docs/management-audit.md)
-- [OCR 测试](docs/ocr-manual-test.md) · [环境变量](docs/environment-variables.md) · [完整截图展示](docs/product-showcase.md)
+- [菜品批量导入](docs/dish-import.md) · [OCR 测试](docs/ocr-manual-test.md) · [环境变量](docs/environment-variables.md) · [完整截图展示](docs/product-showcase.md)

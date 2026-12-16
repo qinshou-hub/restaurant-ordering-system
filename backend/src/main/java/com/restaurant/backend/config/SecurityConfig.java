@@ -100,6 +100,7 @@ public class SecurityConfig {
                         "/api/dishes/manage",
                         "/api/dishes/manage/*",
                         "/api/dishes/manage/*/package",
+                        "/api/dishes/manage/import/template",
                         "/api/dishes/*/images",
                         "/api/categories",
                         "/api/analytics/sales",
@@ -109,6 +110,7 @@ public class SecurityConfig {
                         HttpMethod.POST,
                         "/api/dishes",
                         "/api/dishes/*/images",
+                        "/api/dishes/manage/import",
                         "/api/categories",
                         "/api/tables",
                         "/api/ocr/recognize")
