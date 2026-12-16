@@ -100,6 +100,7 @@ public class SecurityConfig {
                         "/api/dishes/manage",
                         "/api/dishes/manage/*",
                         "/api/dishes/manage/*/package",
+                        "/api/dishes/manage/import/template",
                         "/api/dishes/*/images",
                         "/api/categories",
                         "/api/analytics/sales",
