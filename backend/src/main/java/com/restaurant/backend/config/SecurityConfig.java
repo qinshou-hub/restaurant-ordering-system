@@ -110,6 +110,7 @@ public class SecurityConfig {
                         HttpMethod.POST,
                         "/api/dishes",
                         "/api/dishes/*/images",
+                        "/api/dishes/manage/import",
                         "/api/categories",
                         "/api/tables",
                         "/api/ocr/recognize")

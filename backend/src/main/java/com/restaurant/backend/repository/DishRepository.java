@@ -103,4 +103,9 @@ public interface DishRepository extends RestaurantOwnedRepository<Dish> {
   @Query(
       "select d from Dish d where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} order by d.id")
   List<Dish> findAllByOrderByIdAsc();
+
+  /** 批量导入判定重复时一次性读取当前餐厅菜品及其分类名称。 */
+  @Query(
+      "select d from Dish d left join fetch d.category where d.restaurantId = :#{T(com.restaurant.backend.restaurant.RestaurantContext).requireId()} order by d.id")
+  List<Dish> findAllWithCategoryByOrderByIdAsc();
 }
