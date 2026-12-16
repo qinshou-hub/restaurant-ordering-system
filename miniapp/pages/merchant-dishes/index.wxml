@@ -3,7 +3,10 @@
 
 <view class="management-heading">
   <view class="management-heading-copy"><view class="management-title">菜品管理</view><view class="management-subtitle">维护菜品信息与菜单展示状态</view></view>
-  <button class="add-button" type="primary" size="mini" disabled="{{loading || operatingId !== null}}" bindtap="openAddForm">＋ 新增菜品</button>
+  <view class="management-heading-actions">
+    <button class="import-button" size="mini" disabled="{{loading || operatingId !== null || dishImportLoading}}" bindtap="openDishImport">批量导入</button>
+    <button class="add-button" type="primary" size="mini" disabled="{{loading || operatingId !== null}}" bindtap="openAddForm">＋ 新增菜品</button>
+  </view>
 </view>
 
 <!-- 统计 -->
@@ -870,6 +873,34 @@
     <view class="package-dish-picker-footer">
       <view>已选 {{packageDishPickerSelectedIds.length}} 项</view>
       <button class="package-dish-confirm" bindtap="confirmPackageOptionDishes">确认添加</button>
+    </view>
+  </view>
+</view>
+
+<view class="dish-import-mask" wx:if="{{dishImportVisible}}" bindtap="closeDishImport">
+  <view class="dish-import-panel" catchtap="stopPropagation">
+    <view class="dish-import-header">
+      <view class="dish-import-title">批量导入菜品</view>
+      <button class="dish-import-close" aria-label="关闭批量导入" disabled="{{dishImportLoading || dishImportDownloading}}" bindtap="closeDishImport">×</button>
+    </view>
+    <view class="dish-import-tip">下载模板并按表头填写。任意一行有误时整份文件不会写入，请按返回的行号修正后重试。</view>
+    <view class="dish-import-actions">
+      <button class="dish-import-template-button" loading="{{dishImportDownloading}}" disabled="{{dishImportLoading || dishImportDownloading}}" bindtap="downloadDishImportTemplate">{{dishImportDownloading ? '下载中……' : '下载导入模板'}}</button>
+      <button class="dish-import-upload-button" type="primary" loading="{{dishImportLoading}}" disabled="{{dishImportLoading || dishImportDownloading}}" bindtap="chooseDishImportFile">{{dishImportLoading ? '导入中……' : '选择 Excel 并导入'}}</button>
+    </view>
+    <view class="dish-import-error" wx:if="{{dishImportError}}">{{dishImportError}}</view>
+    <view class="dish-import-result" wx:if="{{dishImportResult}}">
+      <view class="dish-import-success" wx:if="{{dishImportResult.success}}">导入成功：新增 {{dishImportResult.createdDishes}} 道菜品，{{dishImportResult.createdCategories}} 个分类</view>
+      <block wx:else>
+        <view class="dish-import-failure">导入未执行：发现 {{dishImportResult.errors.length}} 处问题，请修改后重新上传。</view>
+        <scroll-view class="dish-import-errors" scroll-y>
+          <view class="dish-import-error-row" wx:for="{{dishImportResult.errors}}" wx:key="key">
+            <text class="dish-import-row">第 {{item.row}} 行</text>
+            <text class="dish-import-column" wx:if="{{item.column}}"> · {{item.column}}</text>
+            <text>：{{item.message}}</text>
+          </view>
+        </scroll-view>
+      </block>
     </view>
   </view>
 </view>

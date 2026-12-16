@@ -158,7 +158,14 @@ Page({
 
     // 上下架状态
     operatingId: null,
-    operatingType: ''
+    operatingType: '',
+
+    // 批量导入
+    dishImportVisible: false,
+    dishImportDownloading: false,
+    dishImportLoading: false,
+    dishImportError: '',
+    dishImportResult: null
   },
 
   /**
@@ -171,6 +178,7 @@ Page({
 
   onUnload: function () {
     this.ocrRequestSequence = (this.ocrRequestSequence || 0) + 1;
+    this.dishImportRequestSequence = (this.dishImportRequestSequence || 0) + 1;
   },
 
   /**
@@ -2164,6 +2172,142 @@ Page({
           title: error && error.message ? error.message : '操作失败',
           icon: 'none',
           duration: 3000
+        });
+      });
+  },
+
+  openDishImport: function () {
+    if (this.data.loading || this.data.dishImportLoading) {
+      return;
+    }
+    this.setData({
+      dishImportVisible: true,
+      dishImportError: '',
+      dishImportResult: null
+    });
+  },
+
+  closeDishImport: function () {
+    if (this.data.dishImportDownloading || this.data.dishImportLoading) {
+      return;
+    }
+    this.setData({ dishImportVisible: false });
+  },
+
+  downloadDishImportTemplate: function () {
+    if (this.data.dishImportDownloading || this.data.dishImportLoading) {
+      return Promise.resolve();
+    }
+    const that = this;
+    that.setData({ dishImportDownloading: true, dishImportError: '' });
+    return dishApi
+      .downloadImportTemplate()
+      .then(function (file) {
+        that.setData({ dishImportDownloading: false });
+        if (typeof wx.openDocument === 'function') {
+          wx.openDocument({
+            filePath: file.filePath,
+            fileType: 'xlsx',
+            showMenu: true,
+            fail: function () {
+              that.setData({
+                dishImportError: '模板已下载，但当前微信版本无法预览，请重试'
+              });
+            }
+          });
+        }
+      })
+      .catch(function (error) {
+        that.setData({
+          dishImportDownloading: false,
+          dishImportError:
+            error && error.message ? error.message : '模板下载失败，请稍后重试'
+        });
+      });
+  },
+
+  chooseDishImportFile: function () {
+    if (this.data.dishImportLoading) {
+      return Promise.resolve();
+    }
+    const that = this;
+    return new Promise(function (resolve) {
+      wx.chooseMessageFile({
+        count: 1,
+        type: 'file',
+        extension: ['xlsx'],
+        success: function (result) {
+          const file =
+            result && Array.isArray(result.tempFiles) ? result.tempFiles[0] : null;
+          if (!file || !file.path) {
+            that.setData({ dishImportError: '没有选择有效的导入文件' });
+            resolve();
+            return;
+          }
+          const name = String(file.name || '');
+          if (!/\.xlsx$/i.test(name)) {
+            that.setData({ dishImportError: '请选择.xlsx格式的Excel文件' });
+            resolve();
+            return;
+          }
+          if (Number(file.size) > 5 * 1024 * 1024) {
+            that.setData({ dishImportError: '导入文件不能超过5MB' });
+            resolve();
+            return;
+          }
+          that.uploadDishImportFile(file.path).then(resolve);
+        },
+        fail: function (error) {
+          if (!error || !/cancel/i.test(String(error.errMsg || ''))) {
+            that.setData({ dishImportError: '选择导入文件失败，请重试' });
+          }
+          resolve();
+        }
+      });
+    });
+  },
+
+  uploadDishImportFile: function (filePath) {
+    const that = this;
+    const sequence =
+      (that.dishImportRequestSequence = (that.dishImportRequestSequence || 0) + 1);
+    that.setData({
+      dishImportLoading: true,
+      dishImportError: '',
+      dishImportResult: null
+    });
+    return dishApi
+      .importDishesFile(filePath)
+      .then(function (result) {
+        if (sequence !== that.dishImportRequestSequence) {
+          return;
+        }
+        const normalizedResult = result
+          ? Object.assign({}, result, {
+              errors: Array.isArray(result.errors)
+                ? result.errors.map(function (error, index) {
+                    return Object.assign({ key: index }, error);
+                  })
+                : []
+            })
+          : null;
+        that.setData({
+          dishImportLoading: false,
+          dishImportResult: normalizedResult
+        });
+        if (normalizedResult && normalizedResult.success) {
+          wx.showToast({ title: '导入成功', icon: 'success' });
+          that.loadDataOnly(false);
+        }
+      })
+      .catch(function (error) {
+        if (sequence !== that.dishImportRequestSequence) {
+          return;
+        }
+        that.setData({
+          dishImportLoading: false,
+          dishImportError:
+            error && error.message ? error.message : '菜品导入失败，请稍后重试'
         });
       });
   },
